@@ -1,1281 +1,1202 @@
 import asyncio
 import json
+import logging
 import os
 import sqlite3
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 from aiohttp import web
-from aiogram import Bot, Dispatcher, F
+from aiogram import Bot, Dispatcher, F, Router
+from aiogram.client.default import DefaultBotProperties
+from aiogram.enums import ParseMode
 from aiogram.filters import Command
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (
-    Message,
     CallbackQuery,
-    InlineKeyboardMarkup,
     InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
     WebAppInfo,
 )
 
-# ================= НАСТРОЙКИ ПРОЕКТА =================
-BOT_TOKEN = os.getenv("BOT_TOKEN", "8795850712:AAE7V-0EnEqqf-qlOO_V50wAz8wmvrkFr4o")
-ADMIN_ID = int(os.getenv("ADMIN_ID", "1122247879"))
-WEBAPP_URL = os.getenv("WEBAPP_URL", "https://195-226-93-70.sslip.io") 
-PORT = int(os.getenv("PORT", "8080"))
+# ================= НАСТРОЙКИ =================
+BOT_TOKEN = "9281747041:AAFUIbPxeJiTPmJdUk0h8lGYU45-H_1-cPU"
+ADMIN_ID = 1122247879
+WEBAPP_URL = "https://89-125-129-166.sslip.io"
+MANAGER_USERNAME = "KOSMOS1_SH0P1_BOT"  # <-- Поменяй на свой личный username в Telegram (без @)
+PORT = 8080
 
 BASE_DIR = Path(__file__).resolve().parent
-IMAGES_DIR = BASE_DIR / "images"
 DB_PATH = BASE_DIR / "shop.db"
+IMAGES_DIR = BASE_DIR / "images"
 
-# Часовой пояс Челябинска (UTC+5)
-CHELYABINSK_TZ = timezone(timedelta(hours=5))
-CATALOG_VERSION = "v2_actual_122"
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger("kosmos_shop")
 
-bot = Bot(token=BOT_TOKEN)
-dp = Dispatcher()
-
-
-def now_chelyabinsk() -> datetime:
-    return datetime.now(CHELYABINSK_TZ)
-
-
-# ================= АКТУАЛЬНОЕ НАЛИЧИЕ (25 ПОЗИЦИЙ / 122 ШТ.) =================
+# ================= КАТАЛОГ (АКТУАЛЬНОЕ НАЛИЧИЕ) =================
 INITIAL_CATALOG = [
-    # КАТЕГОРИЯ 1: ПОДЫ (8 шт.)
+    # ---------- ПОДЫ (20 шт.) ----------
     {
-        "id": 1,
-        "cat": "pods",
-        "brand": "Pasito",
-        "name": "Smoant Pasito II",
-        "file": "PASITO2",
-        "extra_files": "passito-3-500x400",
-        "strength": "До 80W • 2500 mAh",
-        "buy": 1690.0,
-        "sell": 2300.0,
-        "stock": 1,
-        "badge": "hit",
-        "options": [
-            {"name": "Изумрудный", "stock": 1, "image": "pasito2_emerald"}
-        ],
-    },
-    {
-        "id": 2,
-        "cat": "pods",
-        "brand": "Xros",
-        "name": "Vaporesso XROS 6 Mini",
-        "file": "XROS6mini",
-        "extra_files": "",
-        "strength": "COREX • Компактный",
-        "buy": 990.0,
-        "sell": 1500.0,
-        "stock": 1,
-        "badge": "new",
-        "options": [
-            {"name": "Оранжевый", "stock": 1, "image": "xros6mini_orange"}
-        ],
-    },
-    {
-        "id": 3,
-        "cat": "pods",
-        "brand": "Xros",
+        "category": "pods",
         "name": "Vaporesso XROS 5 Mini",
-        "file": "XROS5mini1",
-        "extra_files": "xros5mini,XROS5mini2",
-        "strength": "1000 mAh • COREX",
-        "buy": 920.0,
-        "sell": 1300.0,
-        "stock": 6,
-        "badge": "hit",
-        "options": [
-            {"name": "Серый", "stock": 4, "image": "xros5mini_grey"},
-            {"name": "Карбон", "stock": 2, "image": "xros5mini_carbon"},
-        ],
-    },
-
-    # КАТЕГОРИЯ 2: ЖИЖИ (61 шт.)
-    # 50 мг — по 400 ₽
-    {
-        "id": 4,
-        "cat": "liquid",
-        "brand": "Podonki",
-        "name": "PODONKI PODGON 50 мг",
-        "file": "podonki_podgon",
-        "extra_files": "",
-        "strength": "50 мг",
-        "buy": 230.0,
-        "sell": 400.0,
-        "stock": 16,
-        "badge": "hit",
-        "options": [
-            {"name": "Ментол-мята", "stock": 7},
-            {"name": "Ананасовая газировка", "stock": 4},
-            {"name": "Малина-хвоя", "stock": 2},
-            {"name": "Сочная дыня", "stock": 2},
-            {"name": "Классический бабл-гам", "stock": 1},
+        "price": 1300,
+        "buy_price": 920,
+        "badge": "🔥 Хит",
+        "image": "XROS5mini1",
+        "variants": [
+            ("Зелёный", 1),
+            ("Синий", 2),
+            ("Голубой", 2),
+            ("Фиолетовый", 2),
+            ("Нежно-голубой", 2),
         ],
     },
     {
-        "id": 5,
-        "cat": "liquid",
-        "brand": "Duall",
+        "category": "pods",
+        "name": "Vaporesso XROS 6 Mini",
+        "price": 1500,
+        "buy_price": 990,
+        "badge": "✨ Новинка",
+        "image": "XROS6mini",
+        "variants": [
+            ("Светло-голубой / серый", 1),
+            ("Оранжевый", 2),
+            ("Зелёный мятный", 1),
+        ],
+    },
+    {
+        "category": "pods",
+        "name": "Vaporesso XROS 5",
+        "price": 1900,
+        "buy_price": 1380,
+        "badge": "🔥 Хит",
+        "image": "XROS5",
+        "variants": [
+            ("Фиолетовый", 1),
+            ("Нежно-розовый", 1),
+            ("Мятный", 1),
+            ("Красный", 1),
+        ],
+    },
+    {
+        "category": "pods",
+        "name": "Vaporesso XROS 6",
+        "price": 2000,
+        "buy_price": 1450,
+        "badge": "✨ Новинка",
+        "image": "XROS6",
+        "variants": [
+            ("Серый", 1),
+            ("Коричневый", 1),
+            ("Нежно-манговый / персиковый", 1),
+        ],
+    },
+    # ---------- ЖИДКОСТИ (71 шт.) ----------
+    {
+        "category": "liquids",
+        "name": "Annima Love 80 мг",
+        "price": 400,
+        "buy_price": 245,
+        "badge": "🔥 Хит",
+        "image": "ANIMMA80mg",
+        "variants": [
+            ("Малина", 1),
+            ("Апельсин", 1),
+            ("Клубника", 1),
+            ("Банан", 1),
+            ("Фруктовый энергетик", 1),
+            ("Фруктовый тик-так", 1),
+            ("Апельсин-вишня", 1),
+            ("Яблоки", 1),
+            ("Яблочный лимонад", 1),
+            ("Ягодная жвачка", 1),
+            ("Арбузный смузи", 1),
+            ("Red Bull с ананасом", 1),
+            ("Розовый лимонад", 1),
+            ("Чернично-малиновые червячки", 1),
+            ("Клубничный коктейль", 1),
+            ("Груша-малина-газировка", 1),
+        ],
+    },
+    {
+        "category": "liquids",
+        "name": "Злая Лабуба 70 мг",
+        "price": 400,
+        "buy_price": 210,
+        "badge": "🔥 Хит",
+        "image": "labuba",
+        "variants": [
+            ("Лесные ягоды", 2),
+            ("Киви-малина", 2),
+            ("Клубника-киви", 1),
+            ("Мятная жвачка", 1),
+            ("Виноград-клубника", 1),
+            ("Клубника-персик", 1),
+            ("Виноград-малина", 1),
+            ("Земляничные червячки", 1),
+            ("Арбуз-земляника", 1),
+            ("Арбуз-малина", 1),
+            ("Клубничная жвачка", 1),
+            ("Фруктовые леденцы", 1),
+            ("Холодный виноград", 1),
+        ],
+    },
+    {
+        "category": "liquids",
+        "name": "Злая Монашка 80 мг Heart",
+        "price": 400,
+        "buy_price": 260,
+        "badge": "🔥 Хит",
+        "image": "monashka",
+        "variants": [
+            ("Ягодная жвачка", 1),
+            ("Жвачка с киви и малиной", 1),
+            ("Цитрусовый бум", 1),
+            ("Земляника-черника", 1),
+            ("Хуба Буба с кислым яблоком", 1),
+            ("Арбуз-жвачка-дыня", 1),
+            ("Жвачка с кислой малиной", 1),
+            ("Вишнёвый тик-так", 1),
+            ("Кислая мармеладная лента", 1),
+            ("Виноградный Skittles", 1),
+            ("Смородиновый холодок", 1),
+            ("Чупа-чупс с колой", 1),
+            ("Ежевика-виноград Mentos", 1),
+            ("Кислый земляничный Чупа-чупс", 1),
+            ("Арбузная конфета", 1),
+        ],
+    },
+    {
+        "category": "liquids",
+        "name": "Скала 50 мг",
+        "price": 400,
+        "buy_price": 210,
+        "badge": "🔥 Хит",
+        "image": "SKALA50MG",
+        "variants": [
+            ("Лимонад со льдом", 2),
+            ("Эрл Грей со льдом", 2),
+            ("Тархун со льдом", 1),
+            ("Кактус со льдом", 1),
+            ("Дыня со льдом", 1),
+            ("Манго со льдом", 1),
+            ("Яблоко со льдом", 1),
+            ("Ментол со льдом", 1),
+        ],
+    },
+    {
+        "category": "liquids",
         "name": "DUALL 50 мг",
-        "file": "duall",
-        "extra_files": "",
-        "strength": "50 мг",
-        "buy": 230.0,
-        "sell": 400.0,
-        "stock": 13,
-        "badge": "hit",
-        "options": [
-            {"name": "Манго-апельсин-мята", "stock": 6},
-            {"name": "Манго-кумкват", "stock": 3},
-            {"name": "Кола-лимон", "stock": 1},
-            {"name": "Ледяное манго", "stock": 1},
-            {"name": "Лимонные леденцы", "stock": 1},
-            {"name": "Чай с манго", "stock": 1},
-        ],
-    },
-    {
-        "id": 6,
-        "cat": "liquid",
-        "brand": "Skala",
-        "name": "SKALA 50 мг",
-        "file": "SKALA50MG",
-        "extra_files": "",
-        "strength": "50 мг",
-        "buy": 210.0,
-        "sell": 400.0,
-        "stock": 6,
+        "price": 400,
+        "buy_price": 190,
         "badge": "",
-        "options": [
-            {"name": "Дыня со льдом", "stock": 1},
-            {"name": "Кактус со льдом", "stock": 1},
-            {"name": "Лимонад со льдом", "stock": 1},
-            {"name": "Манго со льдом", "stock": 1},
-            {"name": "Тархун со льдом", "stock": 1},
-            {"name": "Эрл Грей со льдом", "stock": 1},
+        "image": "duall",
+        "variants": [
+            ("Манго-Апельсин", 4),
         ],
     },
     {
-        "id": 7,
-        "cat": "liquid",
-        "brand": "Puffmi",
-        "name": "PUFFMI 50 мг",
-        "file": "puffmi_liq",
-        "extra_files": "",
-        "strength": "50 мг",
-        "buy": 230.0,
-        "sell": 400.0,
-        "stock": 1,
+        "category": "liquids",
+        "name": "Подонки Подгон 50 мг",
+        "price": 400,
+        "buy_price": 165,
+        "badge": "🔥 Хит",
+        "image": "podonki_podgon",
+        "variants": [
+            ("Ментол-мята", 3),
+        ],
+    },
+    {
+        "category": "liquids",
+        "name": "Подонки & Isterika 70 мг",
+        "price": 450,
+        "buy_price": 210,
+        "badge": "✨ Новинка",
+        "image": "podonki_podgon",
+        "variants": [
+            ("Вотермелон", 1),
+            ("Оушен Кенди", 1),
+            ("Ласт Хаб Кола-Сода-Лёд", 1),
+        ],
+    },
+    {
+        "category": "liquids",
+        "name": "Catskill Экстра 50 мг",
+        "price": 400,
+        "buy_price": 250,
+        "badge": "✨ Новинка",
+        "image": "catskill",
+        "variants": [
+            ("Манго-персик-апельсин", 1),
+            ("Лимон-персик-лёд", 1),
+        ],
+    },
+    {
+        "category": "liquids",
+        "name": "Подонки Crew 80 мг",
+        "price": 450,
+        "buy_price": 230,
         "badge": "",
-        "options": [
-            {"name": "Pear Lemonade", "stock": 1},
-        ],
-    },
-
-    # 60 мг — по 400 ₽
-    {
-        "id": 8,
-        "cat": "liquid",
-        "brand": "Delta",
-        "name": "DELTA 60 мг",
-        "file": "delta_liq",
-        "extra_files": "",
-        "strength": "60 мг",
-        "buy": 230.0,
-        "sell": 400.0,
-        "stock": 3,
-        "badge": "new",
-        "options": [
-            {"name": "KillerBrov Mi&Bin", "stock": 2},
-            {"name": "Red Bull зелёный", "stock": 1},
-        ],
-    },
-
-    # 70 мг — по 450 ₽
-    {
-        "id": 9,
-        "cat": "liquid",
-        "brand": "Podonki",
-        "name": "PODONKI & HYSTERIA 70 мг",
-        "file": "podonki_hysteria",
-        "extra_files": "",
-        "strength": "70 мг",
-        "buy": 245.0,
-        "sell": 450.0,
-        "stock": 5,
-        "badge": "hit",
-        "options": [
-            {"name": "Cranberry Ice", "stock": 1},
-            {"name": "Monster Energy", "stock": 1},
-            {"name": "Peach Currant", "stock": 1},
-            {"name": "Pear Lemonade", "stock": 1},
-            {"name": "Watermelon Candy", "stock": 1},
+        "image": "podonki_podgon",
+        "variants": [
+            ("Лимонад", 1),
         ],
     },
     {
-        "id": 10,
-        "cat": "liquid",
-        "brand": "Podonki",
-        "name": "PODONKI МЕДУЗА 70 мг",
-        "file": "podonki_meduza",
-        "extra_files": "",
-        "strength": "70 мг",
-        "buy": 245.0,
-        "sell": 450.0,
-        "stock": 1,
+        "category": "liquids",
+        "name": "Puffmi 50 мг",
+        "price": 400,
+        "buy_price": 160,
         "badge": "",
-        "options": [
-            {"name": "Ice Soda Cola", "stock": 1},
+        "image": "puffmi_liq",
+        "variants": [
+            ("Груша-лимонад", 1),
         ],
     },
     {
-        "id": 11,
-        "cat": "liquid",
-        "brand": "Hotspot",
-        "name": "HOTSPOT 70 мг",
-        "file": "hotspot",
-        "extra_files": "",
-        "strength": "70 мг",
-        "buy": 245.0,
-        "sell": 450.0,
-        "stock": 1,
+        "category": "liquids",
+        "name": "Delta 60 мг",
+        "price": 400,
+        "buy_price": 180,
         "badge": "",
-        "options": [
-            {"name": "Клубника-киви-базилик", "stock": 1},
+        "image": "delta_liq",
+        "variants": [
+            ("Шоколадная (Киллер Бров)", 1),
         ],
     },
-
-    # 80 мг — по 450 ₽
+    # ---------- ОДНОРАЗКИ (9 шт.) ----------
     {
-        "id": 12,
-        "cat": "liquid",
-        "brand": "Animal Love",
-        "name": "ANIMAL LOVE 80 мг",
-        "file": "ANIMMA80mg",
-        "extra_files": "",
-        "strength": "80 мг",
-        "buy": 245.0,
-        "sell": 450.0,
-        "stock": 13,
-        "badge": "hit",
-        "options": [
-            {"name": "Апельсин-вишня", "stock": 3},
-            {"name": "Ананас-апельсин", "stock": 2},
-            {"name": "Персиковый лимонад", "stock": 2},
-            {"name": "Тропический банан", "stock": 2},
-            {"name": "Яблочный лимонад", "stock": 2},
-            {"name": "Груша-малина-газировка", "stock": 1},
-            {"name": "Яблоко-киви", "stock": 1},
+        "category": "disposables",
+        "name": "Pillow Talk 40 000",
+        "price": 950,
+        "buy_price": 450,
+        "badge": "✨ Новинка",
+        "image": "PIllowTANK40k",
+        "variants": [
+            ("Микс (уточнить вкус)", 2),
         ],
     },
     {
-        "id": 13,
-        "cat": "liquid",
-        "brand": "Злая Монашка",
-        "name": "ЗЛАЯ МОНАШКА 80 мг",
-        "file": "monashka",
-        "extra_files": "",
-        "strength": "80 мг",
-        "buy": 245.0,
-        "sell": 450.0,
-        "stock": 2,
-        "badge": "new",
-        "options": [
-            {"name": "Йогурт манго-маракуйя", "stock": 1},
-            {"name": "Ягодный сорбет с грейпфрутом", "stock": 1},
-        ],
-    },
-
-    # КАТЕГОРИЯ 3: ОДНОРАЗКИ (30 шт.)
-    {
-        "id": 14,
-        "cat": "disposable",
-        "brand": "Pillow Talk",
-        "name": "Pillow Talk 40000",
-        "file": "PIllowTANK40k",
-        "extra_files": "",
-        "strength": "40 000 тяг",
-        "buy": 450.0,
-        "sell": 950.0,
-        "stock": 3,
-        "badge": "hit",
-        "options": [
-            {"name": "King Fab", "stock": 2},
-            {"name": "Арбуз-лёд", "stock": 1},
+        "category": "disposables",
+        "name": "Funky Lands D 15 000",
+        "price": 800,
+        "buy_price": 350,
+        "badge": "🔥 Хит",
+        "image": "FUnki_lands",
+        "variants": [
+            ("Двойное яблоко-лёд", 3),
         ],
     },
     {
-        "id": 15,
-        "cat": "disposable",
-        "brand": "YOOZ",
-        "name": "YOOZ 25000 / LINKX 25000",
-        "file": "YOOZ25000",
-        "extra_files": "YOOZ25000 (1)",
-        "strength": "25 000 тяг",
-        "buy": 360.0,
-        "sell": 850.0,
-        "stock": 11,
-        "badge": "hit",
-        "options": [
-            {"name": "Малина-лимон", "stock": 3},
-            {"name": "Яблочный лимонад", "stock": 2},
-            {"name": "Персик-лёд", "stock": 1},
-            {"name": "Персик-манго-арбуз", "stock": 1},
-            {"name": "Питая-клубника", "stock": 1},
-            {"name": "Манго-персик", "stock": 1},
-            {"name": "Ананас-мята-лёд", "stock": 1},
-            {"name": "Клубника-арбуз", "stock": 1},
+        "category": "disposables",
+        "name": "Geek Bar 32 000",
+        "price": 800,
+        "buy_price": 300,
+        "badge": "🔥 Хит",
+        "image": "Geek Bar 32000",
+        "variants": [
+            ("Прохладная мята", 1),
         ],
     },
     {
-        "id": 16,
-        "cat": "disposable",
-        "brand": "Funky Lands",
-        "name": "Funky Lands 15000",
-        "file": "FUnki_lands",
-        "extra_files": "FUnki_land1s",
-        "strength": "15 000 тяг",
-        "buy": 350.0,
-        "sell": 800.0,
-        "stock": 4,
+        "category": "disposables",
+        "name": "YOOZ 15 000",
+        "price": 800,
+        "buy_price": 290,
         "badge": "",
-        "options": [
-            {"name": "Двойное яблоко-лёд", "stock": 4},
+        "image": "YOOZ15000 (1)",
+        "variants": [
+            ("Мята", 1),
         ],
     },
     {
-        "id": 17,
-        "cat": "disposable",
-        "brand": "Geek Bar",
-        "name": "Geek Bar 32000",
-        "file": "geek_bar_32000",
-        "extra_files": "",
-        "strength": "32 000 тяг",
-        "buy": 400.0,
-        "sell": 800.0,
-        "stock": 2,
-        "badge": "new",
-        "options": [
-            {"name": "Прохладный с мятой", "stock": 1},
-            {"name": "Сочный персик-лёд", "stock": 1},
+        "category": "disposables",
+        "name": "YOOZ 25 000",
+        "price": 850,
+        "buy_price": 360,
+        "badge": "🔥 Хит",
+        "image": "YOOZ25000",
+        "variants": [
+            ("Персик-лёд", 1),
+            ("Яблочный лимонад", 1),
+        ],
+    },
+    # ---------- СНЮС (7 шт.) ----------
+    {
+        "category": "snus",
+        "name": "Isterika 205 мг",
+        "price": 400,
+        "buy_price": 200,
+        "badge": "🔥 Хит",
+        "image": "isterika_snus",
+        "variants": [
+            ("Ледяная мята", 1),
+            ("Кислый Skittles", 1),
+            ("Малина-смородина", 1),
+            ("Виноград-энергетик", 1),
         ],
     },
     {
-        "id": 18,
-        "cat": "disposable",
-        "brand": "Puffmi",
-        "name": "Puffmi 16000",
-        "file": "puffmi_16000",
-        "extra_files": "",
-        "strength": "16 000 тяг",
-        "buy": 380.0,
-        "sell": 800.0,
-        "stock": 1,
-        "badge": "",
-        "options": [
-            {"name": "Ледяной арбуз", "stock": 1},
-        ],
-    },
-    {
-        "id": 19,
-        "cat": "disposable",
-        "brand": "YOOZ",
-        "name": "YOOZ 15000",
-        "file": "YOOZ15000 (1)",
-        "extra_files": "",
-        "strength": "15 000 тяг",
-        "buy": 300.0,
-        "sell": 800.0,
-        "stock": 1,
-        "badge": "",
-        "options": [
-            {"name": "Мята", "stock": 1},
-        ],
-    },
-    {
-        "id": 20,
-        "cat": "disposable",
-        "brand": "Twister Bar",
-        "name": "Twister Bar 9600",
-        "file": "twister_bar_9600",
-        "extra_files": "",
-        "strength": "9 600 тяг",
-        "buy": 250.0,
-        "sell": 450.0,
-        "stock": 3,
-        "badge": "",
-        "options": [
-            {"name": "Лимонадная версия", "stock": 1},
-            {"name": "Тропическая версия", "stock": 1},
-            {"name": "Фруктовая версия", "stock": 1},
-        ],
-    },
-    {
-        "id": 21,
-        "cat": "disposable",
-        "brand": "Geek Bar",
-        "name": "Geek Bar Meloso 30000",
-        "file": "geek_bar_meloso",
-        "extra_files": "",
-        "strength": "30 000 тяг",
-        "buy": 250.0,
-        "sell": 450.0,
-        "stock": 2,
-        "badge": "new",
-        "options": [
-            {"name": "Кислый боярышник", "stock": 2},
-        ],
-    },
-    {
-        "id": 22,
-        "cat": "disposable",
-        "brand": "Puffmi",
-        "name": "Puffmi 12000",
-        "file": "puffmi_12000",
-        "extra_files": "",
-        "strength": "12 000 тяг",
-        "buy": 220.0,
-        "sell": 400.0,
-        "stock": 3,
-        "badge": "",
-        "options": [
-            {"name": "Табак", "stock": 2},
-            {"name": "Имбирное пиво", "stock": 1},
-        ],
-    },
-
-    # КАТЕГОРИЯ 4: РАСХОДНИКИ (14 шт. — все по 300 ₽)
-    {
-        "id": 23,
-        "cat": "consumable",
-        "brand": "Xros",
-        "name": "Картридж Vaporesso XROS 0.6Ω",
-        "file": "kartridj0.6",
-        "extra_files": "",
-        "strength": "0.6 Ω • COREX",
-        "buy": 145.0,
-        "sell": 300.0,
-        "stock": 11,
-        "badge": "hit",
-        "options": [],
-    },
-    {
-        "id": 24,
-        "cat": "consumable",
-        "brand": "Aegis",
-        "name": "Картридж Aegis Hero 5",
-        "file": "kartridj_hero5",
-        "extra_files": "",
-        "strength": "Для Aegis Hero 5",
-        "buy": 150.0,
-        "sell": 300.0,
-        "stock": 2,
-        "badge": "",
-        "options": [],
-    },
-    {
-        "id": 25,
-        "cat": "consumable",
-        "brand": "Pasito",
-        "name": "Испаритель Smoant Pasito 2/3 (K-5, 0.15Ω, 70–90W)",
-        "file": "Pasito2u3_ispariteli",
-        "extra_files": "",
-        "strength": "0.15 Ω • 70–90W",
-        "buy": 116.67,
-        "sell": 300.0,
-        "stock": 1,
-        "badge": "",
-        "options": [],
-    },
-
-    # КАТЕГОРИЯ 5: СНЮС / ПЛАСТИНКИ (9 шт. — все по 400 ₽)
-    {
-        "id": 26,
-        "cat": "snus",
-        "brand": "Delta & Burn",
-        "name": "Снюс / Никпаки Delta & Burn",
-        "file": "snus_delta",
-        "extra_files": "",
-        "strength": "Шайбы • Никпаки",
-        "buy": 220.0,
-        "sell": 400.0,
-        "stock": 6,
-        "badge": "hit",
-        "options": [
-            {"name": "Delta Adrenaline Rush Hot Effect", "stock": 2},
-            {"name": "Delta KillerBrov Triple Shot", "stock": 2},
-            {"name": "Delta Burn Energy Фруктовый пунш", "stock": 1},
-            {"name": "Burn Яблоко-киви", "stock": 1},
-        ],
-    },
-    {
-        "id": 27,
-        "cat": "snus",
-        "brand": "Adrenaline",
-        "name": "Снюс / Никпаки Adrenaline",
-        "file": "snus_adrenaline",
-        "extra_files": "",
-        "strength": "Шайбы • Никпаки",
-        "buy": 220.0,
-        "sell": 400.0,
-        "stock": 3,
-        "badge": "new",
-        "options": [
-            {"name": "Adrenaline Vitamin Power", "stock": 1},
-            {"name": "Adrenaline Energy Power", "stock": 1},
-            {"name": "Adrenaline Pepsi", "stock": 1},
+        "category": "snus",
+        "name": "Снюс Delta",
+        "price": 400,
+        "buy_price": 180,
+        "badge": "✨ Новинка",
+        "image": "snus_delta",
+        "variants": [
+            ("Адреналин Hot Effect", 2),
+            ("Адреналин Раш Экстра", 1),
         ],
     },
 ]
 
+# Запасные имена для поиска картинок
+IMAGE_ALIASES = {
+    "catskill": ["catskill", "catswill", "CATSWILLEXTAHARD"],
+    "XROS5mini1": ["XROS5mini1", "XROS5mini2", "xros5mini", "XROS5miniLim"],
+    "Geek Bar 32000": ["Geek Bar 32000", "geek_bar_32000"],
+    "YOOZ15000 (1)": ["YOOZ15000 (1)", "YOOZ15000"],
+    "YOOZ25000": ["YOOZ25000", "YOOZ25000 (1)"],
+    "FUnki_lands": ["FUnki_lands", "FUnki_land1s"],
+    "isterika_snus": ["isterika_snus", "snus_delta"],
+}
+
+
+# ================= БАЗА ДАННЫХ =================
+def get_db():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
 
 def init_db():
-    """Создает и автоматически мигрирует таблицы в shop.db без потери истории заказов."""
-    IMAGES_DIR.mkdir(exist_ok=True)
-    with sqlite3.connect(DB_PATH) as conn:
-        cur = conn.cursor()
+    conn = get_db()
+    cur = conn.cursor()
 
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS meta (
-                key TEXT PRIMARY KEY,
-                val TEXT
-            )
-        """)
+    cur.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS products (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            name TEXT NOT NULL,
+            price INTEGER NOT NULL,
+            buy_price INTEGER NOT NULL DEFAULT 0,
+            badge TEXT DEFAULT '',
+            image TEXT NOT NULL,
+            views_count INTEGER DEFAULT 0
+        );
 
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS products (
-                id INTEGER PRIMARY KEY,
-                cat TEXT,
-                brand TEXT,
-                name TEXT,
-                file TEXT,
-                extra_files TEXT,
-                strength TEXT,
-                buy REAL,
-                sell REAL,
-                stock INTEGER,
-                badge TEXT,
-                options_json TEXT
-            )
-        """)
+        CREATE TABLE IF NOT EXISTS variants (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            stock INTEGER NOT NULL DEFAULT 0,
+            FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+        );
 
-        cur.execute("PRAGMA table_info(products)")
-        prod_cols = {row[1] for row in cur.fetchall()}
-        for col, col_type in [
-            ("cat", "TEXT"),
-            ("brand", "TEXT"),
-            ("file", "TEXT"),
-            ("extra_files", "TEXT"),
-            ("strength", "TEXT"),
-            ("buy", "REAL"),
-            ("sell", "REAL"),
-            ("stock", "INTEGER"),
-            ("badge", "TEXT"),
-            ("options_json", "TEXT"),
-        ]:
-            if col not in prod_cols:
-                cur.execute(f"ALTER TABLE products ADD COLUMN {col} {col_type}")
+        CREATE TABLE IF NOT EXISTS users (
+            user_id INTEGER PRIMARY KEY,
+            username TEXT DEFAULT '',
+            first_name TEXT DEFAULT '',
+            created_at TEXT NOT NULL,
+            last_seen TEXT NOT NULL
+        );
 
-        cur.execute("SELECT val FROM meta WHERE key = 'catalog_version'")
-        ver_row = cur.fetchone()
-        is_new_version = (not ver_row) or (ver_row[0] != CATALOG_VERSION)
+        CREATE TABLE IF NOT EXISTS visits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER DEFAULT 0,
+            visit_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
 
-        if is_new_version:
-            # Полная замена старого каталога на актуальное наличие (122 шт.)
-            cur.execute("DELETE FROM products")
-            for item in INITIAL_CATALOG:
-                opts = item.get("options", [])
-                total_stock = sum(int(o.get("stock", 0)) for o in opts) if opts else int(item["stock"])
-                cur.execute("""
-                    INSERT INTO products (
-                        id, cat, brand, name, file, extra_files,
-                        strength, buy, sell, stock, badge, options_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    item["id"],
-                    item["cat"],
-                    item["brand"],
-                    item["name"],
-                    item["file"],
-                    item["extra_files"],
-                    item["strength"],
-                    item["buy"],
-                    item["sell"],
-                    total_stock,
-                    item["badge"],
-                    json.dumps(opts, ensure_ascii=False),
-                ))
+        CREATE TABLE IF NOT EXISTS product_views (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            product_id INTEGER NOT NULL,
+            user_id INTEGER DEFAULT 0,
+            view_date TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER DEFAULT 0,
+            username TEXT DEFAULT '',
+            customer_name TEXT DEFAULT '',
+            items_json TEXT NOT NULL,
+            total_price INTEGER NOT NULL,
+            total_profit INTEGER NOT NULL DEFAULT 0,
+            pickup_point TEXT NOT NULL,
+            comment TEXT DEFAULT '',
+            status TEXT DEFAULT 'new',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER DEFAULT 0,
+            user_id INTEGER DEFAULT 0,
+            author_name TEXT NOT NULL,
+            product_id INTEGER NOT NULL,
+            product_name TEXT NOT NULL,
+            variant_name TEXT DEFAULT '',
+            rating INTEGER NOT NULL,
+            text TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        """
+    )
+
+    cur.execute("SELECT COUNT(*) FROM products")
+    if cur.fetchone()[0] == 0:
+        for item in INITIAL_CATALOG:
             cur.execute(
-                "INSERT OR REPLACE INTO meta (key, val) VALUES ('catalog_version', ?)",
-                (CATALOG_VERSION,),
+                """
+                INSERT INTO products (category, name, price, buy_price, badge, image)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    item["category"],
+                    item["name"],
+                    item["price"],
+                    item["buy_price"],
+                    item["badge"],
+                    item["image"],
+                ),
             )
-
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS orders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER,
-                username TEXT,
-                full_name TEXT,
-                delivery_date TEXT,
-                time_slot TEXT,
-                district TEXT,
-                address TEXT,
-                payment_method TEXT,
-                comment TEXT,
-                items_json TEXT,
-                total_price REAL,
-                total_margin REAL,
-                status TEXT DEFAULT 'active',
-                created_at TEXT
-            )
-        """)
-
-        cur.execute("PRAGMA table_info(orders)")
-        order_cols = {row[1] for row in cur.fetchall()}
-        for col in [
-            "user_id INTEGER",
-            "username TEXT",
-            "full_name TEXT",
-            "delivery_date TEXT",
-            "time_slot TEXT",
-            "district TEXT",
-            "address TEXT",
-            "payment_method TEXT",
-            "comment TEXT",
-            "items_json TEXT",
-            "total_price REAL",
-            "total_margin REAL",
-            "status TEXT DEFAULT 'active'",
-            "created_at TEXT",
-        ]:
-            col_name = col.split()[0]
-            if col_name not in order_cols:
-                cur.execute(f"ALTER TABLE orders ADD COLUMN {col}")
-
+            prod_id = cur.lastrowid
+            for v_name, v_stock in item["variants"]:
+                cur.execute(
+                    "INSERT INTO variants (product_id, name, stock) VALUES (?, ?, ?)",
+                    (prod_id, v_name, v_stock),
+                )
         conn.commit()
+        logger.info("Каталог инициализирован (%d позиций).", len(INITIAL_CATALOG))
+
+    conn.close()
 
 
-# ================= РАЗДАЧА КАРТИНОК И СТАТИКИ =================
-IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".JPG", ".JPEG", ".PNG", ".WEBP")
+def upsert_user(user_id: int, username: str = "", first_name: str = ""):
+    if not user_id:
+        return
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT user_id FROM users WHERE user_id = ?", (user_id,))
+    if cur.fetchone():
+        cur.execute(
+            "UPDATE users SET username = ?, first_name = ?, last_seen = ? WHERE user_id = ?",
+            (username or "", first_name or "", now, user_id),
+        )
+    else:
+        cur.execute(
+            "INSERT INTO users (user_id, username, first_name, created_at, last_seen) VALUES (?, ?, ?, ?, ?)",
+            (user_id, username or "", first_name or "", now, now),
+        )
+    conn.commit()
+    conn.close()
 
 
-def find_image_file(raw_name: str) -> Path | None:
-    """Ищет фото в папке images/ и в корне проекта без учета расширения и регистра."""
-    clean_name = raw_name.strip()
-    if not clean_name:
-        return None
+# ================= БОТ (AIOGRAM) =================
+bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+dp = Dispatcher(storage=MemoryStorage())
+router = Router()
+dp.include_router(router)
 
-    for folder in (IMAGES_DIR, BASE_DIR):
-        if not folder.exists():
+
+class BroadcastState(StatesGroup):
+    waiting_content = State()
+    confirming = State()
+
+
+def shop_keyboard() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="🛍 Открыть KOSMOS SHOP", web_app=WebAppInfo(url=WEBAPP_URL))]
+        ]
+    )
+
+
+@router.message(Command("start"))
+async def cmd_start(message: Message):
+    u = message.from_user
+    upsert_user(u.id, u.username or "", u.first_name or "")
+    text = (
+        f"👋 Привет, <b>{u.first_name or 'друг'}</b>!\n\n"
+        "Добро пожаловать в <b>KOSMOS SHOP</b> — Челябинск.\n"
+        "Нажми на кнопку ниже, чтобы открыть каталог, карту точек встречи и отзывы."
+    )
+    if u.id == ADMIN_ID:
+        text += (
+            "\n\n🛡 <b>Команды администратора:</b>\n"
+            "/stats — статистика визитов, юзеров и просмотров\n"
+            "/post — сделать рассылку всем пользователям\n"
+            "/stock — список ID товаров и остатков\n"
+            "/setprice &lt;id&gt; &lt;цена&gt; — изменить цену\n"
+            "/setstock &lt;variant_id&gt; &lt;кол-во&gt; — изменить остаток"
+        )
+    await message.answer(text, reply_markup=shop_keyboard())
+
+
+@router.message(Command("stats"))
+async def cmd_stats(message: Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    today = datetime.now().strftime("%Y-%m-%d")
+    conn = get_db()
+    cur = conn.cursor()
+
+    total_users = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    new_today = cur.execute(
+        "SELECT COUNT(*) FROM users WHERE created_at LIKE ?", (f"{today}%",)
+    ).fetchone()[0]
+    visits_today = cur.execute(
+        "SELECT COUNT(*) FROM visits WHERE visit_date = ?", (today,)
+    ).fetchone()[0]
+    unique_today = cur.execute(
+        "SELECT COUNT(DISTINCT user_id) FROM visits WHERE visit_date = ? AND user_id > 0",
+        (today,),
+    ).fetchone()[0]
+
+    orders_today = cur.execute(
+        "SELECT COUNT(*), COALESCE(SUM(total_price), 0), COALESCE(SUM(total_profit), 0) "
+        "FROM orders WHERE created_at LIKE ?",
+        (f"{today}%",),
+    ).fetchone()
+    orders_all = cur.execute(
+        "SELECT COUNT(*), COALESCE(SUM(total_price), 0), COALESCE(SUM(total_profit), 0) FROM orders"
+    ).fetchone()
+
+    top_today = cur.execute(
+        """
+        SELECT p.name, COUNT(pv.id) as cnt
+        FROM product_views pv
+        JOIN products p ON p.id = pv.product_id
+        WHERE pv.view_date = ?
+        GROUP BY pv.product_id
+        ORDER BY cnt DESC LIMIT 5
+        """,
+        (today,),
+    ).fetchall()
+
+    top_all = cur.execute(
+        "SELECT name, views_count FROM products WHERE views_count > 0 ORDER BY views_count DESC LIMIT 5"
+    ).fetchall()
+
+    reviews_cnt = cur.execute("SELECT COUNT(*) FROM reviews").fetchone()[0]
+    conn.close()
+
+    top_today_str = (
+        "\n".join([f"  {i+1}. {r['name']} — <b>{r['cnt']}</b>" for i, r in enumerate(top_today)])
+        if top_today
+        else "  пока нет просмотров"
+    )
+    top_all_str = (
+        "\n".join([f"  {i+1}. {r['name']} — <b>{r['views_count']}</b>" for i, r in enumerate(top_all)])
+        if top_all
+        else "  пока нет просмотров"
+    )
+
+    msg = (
+        f"📊 <b>Статистика KOSMOS SHOP ({today})</b>\n\n"
+        f"👥 <b>Пользователи:</b> {total_users} (новых сегодня: +{new_today})\n"
+        f"👀 <b>Визитов сегодня:</b> {visits_today} (уникальных: {unique_today})\n"
+        f"⭐ <b>Отзывов в базе:</b> {reviews_cnt}\n\n"
+        f"💰 <b>Заказы сегодня:</b> {orders_today[0]} шт. | Выручка: {orders_today[1]} ₽ | Маржа: +{orders_today[2]} ₽\n"
+        f"🏦 <b>За всё время:</b> {orders_all[0]} шт. | Выручка: {orders_all[1]} ₽ | Маржа: +{orders_all[2]} ₽\n\n"
+        f"🔥 <b>Топ просмотров сегодня:</b>\n{top_today_str}\n\n"
+        f"🏆 <b>Топ просмотров за всё время:</b>\n{top_all_str}"
+    )
+    await message.answer(msg)
+
+
+@router.message(Command("stock"))
+async def cmd_stock(message: Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    conn = get_db()
+    products = conn.execute("SELECT * FROM products ORDER BY category, id").fetchall()
+    lines = ["📦 <b>Склад (ID товара | ID вкуса):</b>\n"]
+    for p in products:
+        variants = conn.execute(
+            "SELECT id, name, stock FROM variants WHERE product_id = ?", (p["id"],)
+        ).fetchall()
+        total = sum(v["stock"] for v in variants)
+        lines.append(f"<b>#{p['id']} {p['name']}</b> — {p['price']} ₽ (всего: {total} шт.)")
+        for v in variants:
+            if v["stock"] > 0:
+                lines.append(f"   • [v:{v['id']}] {v['name']}: {v['stock']} шт.")
+    conn.close()
+
+    chunk = ""
+    for line in lines:
+        if len(chunk) + len(line) + 1 > 3800:
+            await message.answer(chunk)
+            chunk = line + "\n"
+        else:
+            chunk += line + "\n"
+    if chunk:
+        await message.answer(chunk)
+
+
+@router.message(Command("setprice"))
+async def cmd_setprice(message: Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    parts = message.text.split()
+    if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
+        await message.answer("Использование: <code>/setprice &lt;id_товара&gt; &lt;цена&gt;</code>")
+        return
+    pid, price = int(parts[1]), int(parts[2])
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("UPDATE products SET price = ? WHERE id = ?", (price, pid))
+    updated = cur.rowcount
+    conn.commit()
+    conn.close()
+    if updated:
+        await message.answer(f"✅ Цена товара #{pid} обновлена на <b>{price} ₽</b>.")
+    else:
+        await message.answer("❌ Товар с таким ID не найден.")
+
+
+@router.message(Command("setstock"))
+async def cmd_setstock(message: Message):
+    if message.from_user.id != ADMIN_ID:
+        return
+    parts = message.text.split()
+    if len(parts) != 3 or not parts[1].isdigit() or not parts[2].isdigit():
+        await message.answer("Использование: <code>/setstock &lt;id_вкуса&gt; &lt;количество&gt;</code> (ID вкуса смотри в /stock)")
+        return
+    vid, qty = int(parts[1]), int(parts[2])
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("UPDATE variants SET stock = ? WHERE id = ?", (qty, vid))
+    updated = cur.rowcount
+    conn.commit()
+    conn.close()
+    if updated:
+        await message.answer(f"✅ Остаток варианта [v:{vid}] изменён на <b>{qty} шт.</b>")
+    else:
+        await message.answer("❌ Вариант с таким ID не найден. Посмотри [v:ID] через /stock.")
+
+
+# ---------- РАССЫЛКА (/post) ----------
+@router.message(Command("post"))
+async def cmd_post(message: Message, state: FSMContext):
+    if message.from_user.id != ADMIN_ID:
+        return
+    await state.set_state(BroadcastState.waiting_content)
+    await message.answer(
+        "📢 <b>Режим рассылки</b>\n\n"
+        "Пришли сообщение для отправки всем пользователям (текст, фото с подписью или видео).\n"
+        "Для отмены отправь /cancel."
+    )
+
+
+@router.message(Command("cancel"))
+async def cmd_cancel(message: Message, state: FSMContext):
+    if message.from_user.id != ADMIN_ID:
+        return
+    await state.clear()
+    await message.answer("❌ Действие отменено.")
+
+
+@router.message(BroadcastState.waiting_content)
+async def broadcast_preview(message: Message, state: FSMContext):
+    if message.from_user.id != ADMIN_ID:
+        return
+    await state.update_data(chat_id=message.chat.id, message_id=message.message_id)
+    conn = get_db()
+    cnt = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+    conn.close()
+
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text=f"✅ Отправить ({cnt} чел.)", callback_data="bc_send"),
+                InlineKeyboardButton(text="❌ Отмена", callback_data="bc_cancel"),
+            ]
+        ]
+    )
+    await state.set_state(BroadcastState.confirming)
+    await message.answer("Подтверди отправку этого поста всем пользователям (к посту добавится кнопка магазина):", reply_markup=kb)
+
+
+@router.callback_query(F.data == "bc_cancel")
+async def cb_bc_cancel(call: CallbackQuery, state: FSMContext):
+    if call.from_user.id != ADMIN_ID:
+        return
+    await state.clear()
+    await call.message.edit_text("❌ Рассылка отменена.")
+
+
+@router.callback_query(F.data == "bc_send")
+async def cb_bc_send(call: CallbackQuery, state: FSMContext):
+    if call.from_user.id != ADMIN_ID:
+        return
+    data = await state.get_data()
+    await state.clear()
+    src_chat = data.get("chat_id")
+    src_msg = data.get("message_id")
+    if not src_chat or not src_msg:
+        await call.message.edit_text("❌ Нет данных для рассылки.")
+        return
+
+    conn = get_db()
+    user_ids = [r[0] for r in conn.execute("SELECT user_id FROM users").fetchall()]
+    conn.close()
+
+    await call.message.edit_text(f"🚀 Запускаю рассылку на {len(user_ids)} пользователей...")
+    sent = 0
+    failed = 0
+    kb = shop_keyboard()
+    for uid in user_ids:
+        try:
+            await bot.copy_message(chat_id=uid, from_chat_id=src_chat, message_id=src_msg, reply_markup=kb)
+            sent += 1
+        except Exception:
+            failed += 1
+        await asyncio.sleep(0.05)
+
+    await call.message.answer(f"✅ <b>Рассылка завершена!</b>\nДоставлено: <b>{sent}</b>\nЗаблокировали бота: <b>{failed}</b>")
+
+
+# ---------- МОДЕРАЦИЯ ЗАКАЗОВ И ОТЗЫВОВ ----------
+@router.callback_query(F.data.startswith("order_done:"))
+async def cb_order_done(call: CallbackQuery):
+    if call.from_user.id != ADMIN_ID:
+        return
+    order_id = int(call.data.split(":")[1])
+    conn = get_db()
+    conn.execute("UPDATE orders SET status = 'completed' WHERE id = ?", (order_id,))
+    conn.commit()
+    conn.close()
+    await call.answer("Заказ отмечен как выдан ✅")
+    try:
+        await call.message.edit_reply_markup(reply_markup=None)
+        await call.message.reply(f"✅ Заказ #{order_id} выдан.")
+    except Exception:
+        pass
+
+
+@router.callback_query(F.data.startswith("del_review:"))
+async def cb_del_review(call: CallbackQuery):
+    if call.from_user.id != ADMIN_ID:
+        return
+    rev_id = int(call.data.split(":")[1])
+    conn = get_db()
+    conn.execute("DELETE FROM reviews WHERE id = ?", (rev_id,))
+    conn.commit()
+    conn.close()
+    await call.answer("Отзыв удалён 🗑")
+    try:
+        await call.message.edit_text(f"🗑 Отзыв #{rev_id} удалён администратором.")
+    except Exception:
+        pass
+
+
+# ================= ВЕБ-СЕРВЕР (AIOHTTP) =================
+def find_image_file(requested_name: str):
+    clean = unquote(requested_name).strip()
+    candidates = IMAGE_ALIASES.get(clean, [clean])
+    search_dirs = [IMAGES_DIR, BASE_DIR]
+    exts = ["", ".jpg", ".jpeg", ".png", ".webp", ".JPG", ".PNG", ".WEBP"]
+
+    for directory in search_dirs:
+        if not directory.exists():
             continue
-
-        direct = folder / clean_name
-        if direct.is_file() and direct.suffix.lower() in IMAGE_EXTENSIONS:
-            return direct
-
-        for ext in IMAGE_EXTENSIONS:
-            candidate = folder / f"{clean_name}{ext}"
-            if candidate.is_file():
-                return candidate
-
-        target_lower = clean_name.lower()
-        for f in folder.iterdir():
-            if f.is_file() and f.suffix.lower() in IMAGE_EXTENSIONS:
-                if f.name.lower() == target_lower or f.stem.lower() == target_lower:
-                    return f
+        files_map = {f.name.lower(): f for f in directory.iterdir() if f.is_file()}
+        stems_map = {f.stem.lower(): f for f in directory.iterdir() if f.is_file()}
+        for cand in candidates:
+            low = cand.lower()
+            if low in files_map:
+                return files_map[low]
+            if low in stems_map:
+                return stems_map[low]
+            for ext in exts:
+                if (low + ext.lower()) in files_map:
+                    return files_map[low + ext.lower()]
     return None
 
 
-async def handle_index(request: web.Request):
-    return web.FileResponse(BASE_DIR / "index.html")
+def svg_placeholder(title: str) -> str:
+    safe = (title or "KOSMOS").replace("&", "").replace("<", "").replace(">", "")[:22]
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#191628"/>
+      <stop offset="100%" stop-color="#111118"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" fill="url(#g)"/>
+  <circle cx="200" cy="175" r="58" fill="#8b5cf6" fill-opacity="0.16" stroke="#8b5cf6" stroke-opacity="0.5" stroke-width="2"/>
+  <text x="200" y="187" text-anchor="middle" fill="#c4b5fd" font-family="sans-serif" font-size="38" font-weight="700">K</text>
+  <text x="200" y="278" text-anchor="middle" fill="#a1a1aa" font-family="sans-serif" font-size="18" font-weight="600">{safe}</text>
+  <text x="200" y="305" text-anchor="middle" fill="#52525b" font-family="sans-serif" font-size="13">KOSMOS SHOP</text>
+</svg>"""
 
 
-async def handle_static(request: web.Request):
-    filename = request.match_info.get("filename", "")
-    if filename in ("style.css", "app.js", "index.html"):
-        fpath = BASE_DIR / filename
-        if fpath.is_file():
-            return web.FileResponse(fpath)
-    img_path = find_image_file(filename)
-    if img_path:
-        return web.FileResponse(img_path)
-    return web.Response(status=404, text="Not found")
+async def handle_static_file(request: web.Request):
+    filename = request.match_info.get("filename", "index.html")
+    if filename == "":
+        filename = "index.html"
+    allowed = {"index.html", "style.css", "app.js"}
+    if filename not in allowed:
+        return web.Response(status=404, text="Not found")
+    path = BASE_DIR / filename
+    if not path.exists():
+        return web.Response(status=404, text="File missing")
+    return web.FileResponse(path, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
 
 
 async def handle_image(request: web.Request):
-    raw_name = request.match_info.get("name", "")
-    img_path = find_image_file(raw_name)
-    if img_path:
-        return web.FileResponse(img_path)
-    return web.Response(status=404, text="Image not found")
+    name = request.match_info["name"]
+    found = find_image_file(name)
+    if found:
+        return web.FileResponse(found, headers={"Cache-Control": "public, max-age=86400"})
+    return web.Response(text=svg_placeholder(name), content_type="image/svg+xml")
 
 
-async def api_get_catalog(request: web.Request):
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM products ORDER BY id ASC")
-        rows = []
-        for r in cur.fetchall():
-            d = dict(r)
-            try:
-                d["options"] = json.loads(d.get("options_json") or "[]")
-            except Exception:
-                d["options"] = []
-            rows.append(d)
-    return web.json_response({"ok": True, "products": rows})
-
-
-async def api_get_user_orders(request: web.Request):
-    raw_uid = request.query.get("user_id", "0")
-    user_id = int(raw_uid) if raw_uid.isdigit() else 0
-    if user_id <= 0:
-        return web.json_response({"ok": True, "orders": []})
-
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 15",
-            (user_id,),
+async def api_products(request: web.Request):
+    conn = get_db()
+    products = conn.execute("SELECT * FROM products ORDER BY id ASC").fetchall()
+    result = []
+    for p in products:
+        variants = conn.execute(
+            "SELECT id, name, stock FROM variants WHERE product_id = ? ORDER BY id ASC",
+            (p["id"],),
+        ).fetchall()
+        rev_stat = conn.execute(
+            "SELECT COUNT(*) as cnt, COALESCE(AVG(rating), 0) as avg_r FROM reviews WHERE product_id = ?",
+            (p["id"],),
+        ).fetchone()
+        total_stock = sum(v["stock"] for v in variants)
+        result.append(
+            {
+                "id": p["id"],
+                "category": p["category"],
+                "name": p["name"],
+                "price": p["price"],
+                "badge": p["badge"],
+                "image": p["image"],
+                "views": p["views_count"],
+                "total_stock": total_stock,
+                "rating_avg": round(rev_stat["avg_r"], 1) if rev_stat["cnt"] else 0,
+                "reviews_count": rev_stat["cnt"],
+                "variants": [{"id": v["id"], "name": v["name"], "stock": v["stock"]} for v in variants],
+            }
         )
-        orders = []
-        for r in cur.fetchall():
-            d = dict(r)
-            try:
-                d["items"] = json.loads(d.get("items_json") or "[]")
-            except Exception:
-                d["items"] = []
-            orders.append(d)
-    return web.json_response({"ok": True, "orders": orders})
+    conn.close()
+    return web.json_response({"products": result, "manager": MANAGER_USERNAME})
 
 
-# ================= ОФОРМЛЕНИЕ ЗАКАЗА И УВЕДОМЛЕНИЯ =================
-async def process_and_save_order(data: dict) -> int:
-    items = data.get("items", [])
-    if not isinstance(items, list) or not items:
-        raise ValueError("Корзина пуста")
-
-    user = data.get("user") if isinstance(data.get("user"), dict) else {}
-    raw_uid = user.get("id", 0)
-    user_id = int(raw_uid) if isinstance(raw_uid, (int, float, str)) and str(raw_uid).isdigit() else 0
-    username = str(user.get("username") or "").strip() or "без_юзернейма"
-    full_name = str(user.get("full_name") or "").strip() or "Покупатель"
-
-    delivery_date = str(data.get("delivery_date") or "Сегодня")
-    time_slot = str(data.get("time_slot") or "По согласованию")
-    district = str(data.get("district") or "Не указан")
-    address = str(data.get("address") or "Не указан").strip()
-    payment_method = str(data.get("payment_method") or "Перевод")
-    comment = str(data.get("comment") or "").strip() or "—"
-
-    created_at = now_chelyabinsk().strftime("%Y-%m-%d %H:%M")
-
-    total_price = 0.0
-    total_margin = 0.0
-    detailed_items = []
-    conflict_orders = []
-
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-
-        cur.execute("""
-            SELECT id, district FROM orders
-            WHERE status = 'active' AND delivery_date = ? AND time_slot = ? AND district != ?
-        """, (delivery_date, time_slot, district))
-        for r in cur.fetchall():
-            conflict_orders.append(f"№{r['id']} ({r['district']})")
-
-        for cart_item in items:
-            if not isinstance(cart_item, dict):
-                continue
-
-            raw_pid = cart_item.get("id", 0)
-            if isinstance(raw_pid, dict):
-                raw_pid = raw_pid.get("id", 0)
-            pid = int(str(raw_pid).split(":")[0]) if str(raw_pid).split(":")[0].isdigit() else 0
-
-            raw_qty = cart_item.get("qty", 1)
-            if isinstance(raw_qty, dict):
-                raw_qty = raw_qty.get("qty", 1)
-            qty = max(1, int(raw_qty)) if isinstance(raw_qty, (int, float, str)) and str(raw_qty).isdigit() else 1
-
-            selected_option = str(cart_item.get("option") or cart_item.get("note") or "").strip()
-
-            cur.execute("SELECT * FROM products WHERE id = ?", (pid,))
-            prod = cur.fetchone()
-            if not prod:
-                continue
-
-            sell_p = float(prod["sell"] or 0.0)
-            buy_p = float(prod["buy"] or 0.0)
-            line_sum = sell_p * qty
-            line_margin = (sell_p - buy_p) * qty if buy_p > 0 else 0.0
-
-            total_price += line_sum
-            total_margin += line_margin
-            detailed_items.append({
-                "id": pid,
-                "name": prod["name"],
-                "qty": qty,
-                "sell": sell_p,
-                "buy": buy_p,
-                "line_sum": line_sum,
-                "line_margin": round(line_margin, 2),
-                "option": selected_option,
-                "note": selected_option,
-            })
-
-        if not detailed_items:
-            raise ValueError("Не удалось распознать товары в корзине")
-
-        cur.execute("""
-            INSERT INTO orders (
-                user_id, username, full_name, delivery_date, time_slot,
-                district, address, payment_method, comment, items_json,
-                total_price, total_margin, status, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)
-        """, (
-            user_id,
-            username,
-            full_name,
-            delivery_date,
-            time_slot,
-            district,
-            address,
-            payment_method,
-            comment,
-            json.dumps(detailed_items, ensure_ascii=False),
-            round(total_price, 2),
-            round(total_margin, 2),
-            created_at,
-        ))
-        order_id = cur.lastrowid
-        conn.commit()
-
-    lines = []
-    for it in detailed_items:
-        opt_str = f" <b>[{it['option']}]</b>" if it.get("option") else ""
-        lines.append(f"• {it['name']}{opt_str} × {it['qty']} шт. = <b>{int(it['line_sum'])} ₽</b>")
-    items_block = "\n".join(lines)
-
-    conflict_block = ""
-    if conflict_orders:
-        conflict_block = (
-            f"\n⚠️ <b>ВНИМАНИЕ (наложение слота):</b> На {time_slot} уже стоит заказ "
-            f"{', '.join(conflict_orders)}!\n"
-        )
-
-    user_link = (
-        f"@{username}"
-        if username != "без_юзернейма"
-        else f"<a href='tg://user?id={user_id}'>{full_name}</a>"
-    )
-
-    admin_text = (
-        f"🚀 <b>НОВЫЙ ЗАКАЗ №{order_id}</b>\n"
-        f"🕒 Создан: {created_at} (ЧЛБ)\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"👤 <b>Клиент:</b> {full_name} ({user_link})\n"
-        f"🆔 <b>Telegram ID:</b> <code>{user_id}</code>\n\n"
-        f"📅 <b>День:</b> {delivery_date}\n"
-        f"⏰ <b>Таймслот:</b> {time_slot}\n"
-        f"📍 <b>Район:</b> {district}\n"
-        f"🏠 <b>Адрес / Точка:</b> {address}\n"
-        f"{conflict_block}"
-        f"💳 <b>Оплата:</b> {payment_method}\n"
-        f"💬 <b>Комментарий:</b> {comment}\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"📦 <b>Состав заказа:</b>\n{items_block}\n"
-        f"━━━━━━━━━━━━━━━━━━\n"
-        f"💰 <b>К оплате:</b> {int(total_price)} ₽\n"
-        f"📈 <b>Чистая маржа:</b> +{int(round(total_margin))} ₽"
-    )
-
-    buttons = [
-        [
-            InlineKeyboardButton(text="✅ Выполнен", callback_data=f"order_done:{order_id}"),
-            InlineKeyboardButton(text="❌ Отменён", callback_data=f"order_cancel:{order_id}"),
-        ]
-    ]
-    if user_id > 0:
-        buttons.append([InlineKeyboardButton(text="💬 Написать клиенту", url=f"tg://user?id={user_id}")])
-
+async def api_track_visit(request: web.Request):
     try:
-        await bot.send_message(
-            ADMIN_ID,
-            admin_text,
-            parse_mode="HTML",
-            reply_markup=InlineKeyboardMarkup(inline_keyboard=buttons),
+        data = await request.json()
+    except Exception:
+        data = {}
+    uid = int(data.get("user_id") or 0)
+    username = str(data.get("username") or "")
+    first_name = str(data.get("first_name") or "")
+    if uid:
+        upsert_user(uid, username, first_name)
+    now = datetime.now()
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO visits (user_id, visit_date, created_at) VALUES (?, ?, ?)",
+        (uid, now.strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d %H:%M:%S")),
+    )
+    conn.commit()
+    conn.close()
+    return web.json_response({"ok": True})
+
+
+async def api_track_view(request: web.Request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False}, status=400)
+    pid = int(data.get("product_id") or 0)
+    uid = int(data.get("user_id") or 0)
+    if pid > 0:
+        today = datetime.now().strftime("%Y-%m-%d")
+        conn = get_db()
+        conn.execute("UPDATE products SET views_count = views_count + 1 WHERE id = ?", (pid,))
+        conn.execute(
+            "INSERT INTO product_views (product_id, user_id, view_date) VALUES (?, ?, ?)",
+            (pid, uid, today),
         )
-    except Exception as e:
-        print(f"[WARN] Ошибка отправки уведомления админу: {e}")
-
-    if user_id > 0:
-        try:
-            client_msg = (
-                f"🚀 <b>KOSMOS SHOP — Заказ №{order_id} принят!</b>\n\n"
-                f"📅 <b>Когда:</b> {delivery_date}, {time_slot}\n"
-                f"📍 <b>Куда:</b> {district}, {address}\n"
-                f"💳 <b>Оплата:</b> {payment_method}\n\n"
-                f"📦 <b>Состав:</b>\n{items_block}\n\n"
-                f"💰 <b>Итого: {int(total_price)} ₽</b>\n\n"
-                f"Менеджер свяжется с тобой для подтверждения!"
-            )
-            await bot.send_message(user_id, client_msg, parse_mode="HTML")
-        except Exception:
-            pass
-
-    return order_id
+        conn.commit()
+        conn.close()
+    return web.json_response({"ok": True})
 
 
 async def api_create_order(request: web.Request):
     try:
         data = await request.json()
-        order_id = await process_and_save_order(data)
-        return web.json_response({"ok": True, "order_id": order_id})
-    except Exception as e:
-        return web.json_response({"ok": False, "error": str(e)}, status=400)
+    except Exception:
+        return web.json_response({"ok": False, "error": "Некорректные данные"}, status=400)
 
+    items = data.get("items") or []
+    pickup_point = str(data.get("pickup_point") or "Не указана").strip()
+    comment = str(data.get("comment") or "").strip()
+    uid = int(data.get("user_id") or 0)
+    username = str(data.get("username") or "").strip()
+    customer_name = str(data.get("customer_name") or "Покупатель").strip()
 
-@dp.message(F.web_app_data)
-async def handle_webapp_data(message: Message):
+    if not items:
+        return web.json_response({"ok": False, "error": "Корзина пуста"}, status=400)
+
+    if uid:
+        upsert_user(uid, username, customer_name)
+
+    conn = get_db()
+    cur = conn.cursor()
+
+    validated_items = []
+    total_price = 0
+    total_profit = 0
+
+    for it in items:
+        vid = int(it.get("variant_id") or 0)
+        qty = max(1, int(it.get("qty") or 1))
+        row = cur.execute(
+            """
+            SELECT v.id as vid, v.name as vname, v.stock, p.id as pid, p.name as pname, p.price, p.buy_price
+            FROM variants v
+            JOIN products p ON p.id = v.product_id
+            WHERE v.id = ?
+            """,
+            (vid,),
+        ).fetchone()
+        if not row:
+            conn.close()
+            return web.json_response({"ok": False, "error": "Товар не найден"}, status=400)
+        if row["stock"] < qty:
+            conn.close()
+            return web.json_response(
+                {"ok": False, "error": f"Недостаточно в наличии: {row['pname']} ({row['vname']})"},
+                status=400,
+            )
+        cur.execute("UPDATE variants SET stock = stock - ? WHERE id = ?", (qty, vid))
+        line_sum = row["price"] * qty
+        line_profit = (row["price"] - row["buy_price"]) * qty
+        total_price += line_sum
+        total_profit += line_profit
+        validated_items.append(
+            {
+                "product_id": row["pid"],
+                "variant_id": row["vid"],
+                "product_name": row["pname"],
+                "variant_name": row["vname"],
+                "price": row["price"],
+                "qty": qty,
+            }
+        )
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cur.execute(
+        """
+        INSERT INTO orders (user_id, username, customer_name, items_json, total_price, total_profit, pickup_point, comment, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)
+        """,
+        (
+            uid,
+            username,
+            customer_name,
+            json.dumps(validated_items, ensure_ascii=False),
+            total_price,
+            total_profit,
+            pickup_point,
+            comment,
+            now_str,
+        ),
+    )
+    order_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+
+    items_text = "\n".join(
+        [
+            f"• <b>{i['product_name']}</b> ({i['variant_name']}) × {i['qty']} = {i['price'] * i['qty']} ₽"
+            for i in validated_items
+        ]
+    )
+    user_link = f"@{username}" if username else f"<a href='tg://user?id={uid}'>{customer_name}</a>"
+    admin_msg = (
+        f"🛒 <b>НОВЫЙ ЗАКАЗ #{order_id}</b>\n\n"
+        f"👤 <b>Клиент:</b> {customer_name} ({user_link})\n"
+        f"📍 <b>Точка / доставка:</b> {pickup_point}\n"
+        + (f"💬 <b>Комментарий:</b> {comment}\n" if comment else "")
+        + f"\n📦 <b>Состав:</b>\n{items_text}\n\n"
+        f"💵 <b>Итого:</b> {total_price} ₽\n"
+        f"📈 <b>Чистая маржа:</b> +{total_profit} ₽"
+    )
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="✅ Отметить как выдан", callback_data=f"order_done:{order_id}")]]
+    )
     try:
-        raw = json.loads(message.web_app_data.data)
-        raw["user"] = {
-            "id": message.from_user.id,
-            "username": message.from_user.username or "без_юзернейма",
-            "full_name": message.from_user.full_name,
-        }
-        order_id = await process_and_save_order(raw)
-        await message.answer(f"✅ Заказ №{order_id} успешно оформлен!")
+        await bot.send_message(ADMIN_ID, admin_msg, reply_markup=kb)
     except Exception as e:
-        await message.answer(f"Ошибка при обработке заказа: {e}")
+        logger.error("Ошибка уведомления админу: %s", e)
+
+    if uid:
+        try:
+            await bot.send_message(
+                uid,
+                f"✅ <b>Заказ #{order_id} принят!</b>\n"
+                f"📍 Точка: {pickup_point}\n"
+                f"💵 Сумма: {total_price} ₽\n\n"
+                "Скоро свяжемся с тобой для согласования времени встречи.",
+            )
+        except Exception:
+            pass
+
+    return web.json_response({"ok": True, "order_id": order_id, "total_price": total_price})
 
 
-# ================= КОМАНДЫ БОТА =================
-@dp.message(Command("start"))
-async def cmd_start(message: Message):
-    kb = InlineKeyboardMarkup(inline_keyboard=[
-        [InlineKeyboardButton(text="🚀 Открыть магазин KOSMOS SHOP", web_app=WebAppInfo(url=WEBAPP_URL))]
-    ])
-    welcome = (
-        "⚡ <b>KOSMOS SHOP | ЧЕЛЯБИНСК</b>\n\n"
-        "• Актуальное наличие по вкусам и цветам\n"
-        "• Удобный выбор времени доставки (слоты по 30 мин)\n"
-        "• Поды, жижи, одноразки, расходники и снюс\n\n"
-        "Жми кнопку ниже, чтобы открыть витрину 👇"
-    )
-    if message.from_user.id == ADMIN_ID:
-        welcome += (
-            "\n\n🔧 <b>Панель администратора:</b>\n"
-            "/active — Заказы в ожидании\n"
-            "/done — Выполненные заказы и касса за день\n"
-            "/stock — Остатки товаров по вкусам и цветам\n"
-            "<code>/setstock ID КОЛВО [ВКУС/ЦВЕТ]</code> — Изменить остаток\n"
-            "<code>/setprice ID ЦЕНА</code> — Изменить розничную цену"
-        )
-    await message.answer(welcome, parse_mode="HTML", reply_markup=kb)
-
-
-@dp.message(Command("active"))
-async def cmd_active(message: Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM orders WHERE status = 'active' ORDER BY id ASC")
-        orders = cur.fetchall()
-
-    if not orders:
-        await message.answer("✅ <b>Активных заказов в ожидании сейчас нет.</b>", parse_mode="HTML")
-        return
-
-    await message.answer(f"⏳ <b>Заказы в ожидании ({len(orders)} шт.):</b>", parse_mode="HTML")
-    for o in orders:
-        items = json.loads(o["items_json"])
-        items_str = "\n".join(
-            f"  • {i['name']}"
-            + (f" [{i.get('option') or i.get('note')}]" if (i.get("option") or i.get("note")) else "")
-            + f" × {i['qty']} шт."
-            for i in items
-        )
-        text = (
-            f"🔸 <b>Заказ №{o['id']}</b> ({o['delivery_date']} | <b>{o['time_slot']}</b>)\n"
-            f"👤 {o['full_name']} (@{o['username']}) | ID: <code>{o['user_id']}</code>\n"
-            f"📍 <b>{o['district']}</b> — {o['address']}\n"
-            f"💳 {o['payment_method']} | 💬 {o['comment']}\n"
-            f"📦 <b>Состав:</b>\n{items_str}\n"
-            f"💰 <b>Сумма: {int(o['total_price'])} ₽</b> (маржа: +{int(round(o['total_margin']))} ₽)"
-        )
-        kb = InlineKeyboardMarkup(inline_keyboard=[
-            [
-                InlineKeyboardButton(text="✅ Выполнен", callback_data=f"order_done:{o['id']}"),
-                InlineKeyboardButton(text="❌ Отменён", callback_data=f"order_cancel:{o['id']}"),
-            ]
-        ])
-        await message.answer(text, parse_mode="HTML", reply_markup=kb)
-
-
-def build_done_report(date_prefix: str) -> str:
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT * FROM orders WHERE status = 'done' AND created_at LIKE ? ORDER BY id ASC",
-            (f"{date_prefix}%",),
-        )
-        orders = cur.fetchall()
-
-    if not orders:
-        return f"📊 За <b>{date_prefix}</b> выполненных заказов пока нет."
-
-    total_rev = sum(float(o["total_price"]) for o in orders)
-    total_prof = sum(float(o["total_margin"]) for o in orders)
-    total_cost = total_rev - total_prof
-
-    lines = [f"✅ <b>Выполненные заказы за {date_prefix} ({len(orders)} шт.):</b>\n"]
-    for o in orders:
-        items = json.loads(o["items_json"])
-        items_str = ", ".join(
-            f"{i['name']}"
-            + (f" ({i.get('option') or i.get('note')})" if (i.get("option") or i.get("note")) else "")
-            + f" ×{i['qty']}"
-            for i in items
-        )
-        lines.append(
-            f"• <b>№{o['id']}</b> [{o['district']}, {o['time_slot']}]: {items_str} — "
-            f"<b>{int(o['total_price'])} ₽</b> (+{int(round(o['total_margin']))} ₽)"
-        )
-
-    lines.append(
-        f"\n━━━━━━━━━━━━━━━━━━\n"
-        f"💰 <b>Выручка (касса):</b> {int(total_rev)} ₽\n"
-        f"📦 <b>Себестоимость:</b> {int(round(total_cost))} ₽\n"
-        f"📈 <b>Чистая прибыль:</b> +{int(round(total_prof))} ₽"
-    )
-    return "\n".join(lines)
-
-
-@dp.message(Command("done"))
-async def cmd_done(message: Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    today_str = now_chelyabinsk().strftime("%Y-%m-%d")
-    await message.answer(build_done_report(today_str), parse_mode="HTML")
-
-
-@dp.message(Command("stock"))
-async def cmd_stock(message: Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM products ORDER BY id ASC")
-        rows = cur.fetchall()
-
-    total_units = sum(int(r["stock"] or 0) for r in rows)
-    lines = [f"📦 <b>Актуальный склад (всего {total_units} шт.):</b>\n"]
+async def api_get_orders(request: web.Request):
+    uid = int(request.query.get("user_id") or 0)
+    if not uid:
+        return web.json_response({"orders": []})
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 30", (uid,)
+    ).fetchall()
+    conn.close()
+    orders = []
     for r in rows:
-        icon = "🟢" if r["stock"] > 0 else "🔴"
-        opts = json.loads(r["options_json"] or "[]")
-        opt_summary = ""
-        if opts:
-            opt_parts = [f"{o['name']}: {o['stock']}" for o in opts if int(o.get("stock", 0)) > 0]
-            opt_summary = f"\n   └ <i>{', '.join(opt_parts) if opt_parts else 'все вкусы/цвета 0'}</i>"
-        lines.append(
-            f"{icon} <code>#{r['id']}</code> <b>{r['name']}</b> — {r['stock']} шт. ({int(r['sell'])} ₽){opt_summary}"
+        orders.append(
+            {
+                "id": r["id"],
+                "items": json.loads(r["items_json"]),
+                "total_price": r["total_price"],
+                "pickup_point": r["pickup_point"],
+                "status": r["status"],
+                "created_at": r["created_at"],
+            }
         )
+    return web.json_response({"orders": orders})
 
-    text = "\n".join(lines)
-    # Отправляем частями, если сообщение длинное
-    if len(text) > 3900:
-        mid = len(lines) // 2
-        await message.answer("\n".join(lines[:mid]), parse_mode="HTML")
-        await message.answer("\n".join(lines[mid:]), parse_mode="HTML")
+
+async def api_get_reviews(request: web.Request):
+    pid = request.query.get("product_id")
+    conn = get_db()
+    if pid and pid.isdigit():
+        rows = conn.execute(
+            "SELECT * FROM reviews WHERE product_id = ? ORDER BY id DESC LIMIT 50", (int(pid),)
+        ).fetchall()
     else:
-        await message.answer(text, parse_mode="HTML")
+        rows = conn.execute("SELECT * FROM reviews ORDER BY id DESC LIMIT 80").fetchall()
+    stat = conn.execute("SELECT COUNT(*) as cnt, COALESCE(AVG(rating), 0) as avg_r FROM reviews").fetchone()
+    conn.close()
+
+    return web.json_response(
+        {
+            "avg_rating": round(stat["avg_r"], 1) if stat["cnt"] else 0,
+            "total_count": stat["cnt"],
+            "reviews": [
+                {
+                    "id": r["id"],
+                    "author_name": r["author_name"],
+                    "product_id": r["product_id"],
+                    "product_name": r["product_name"],
+                    "variant_name": r["variant_name"],
+                    "rating": r["rating"],
+                    "text": r["text"],
+                    "created_at": r["created_at"],
+                }
+                for r in rows
+            ],
+        }
+    )
 
 
-@dp.message(Command("setstock"))
-async def cmd_setstock(message: Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = message.text.split(maxsplit=3)
-    if len(parts) < 3 or not parts[1].isdigit() or not parts[2].isdigit():
-        await message.answer(
-            "Формат:\n"
-            "• Общий остаток: <code>/setstock ID КОЛВО</code>\n"
-            "• Остаток вкуса/цвета: <code>/setstock ID КОЛВО Название вкуса</code>",
-            parse_mode="HTML",
+async def api_create_review(request: web.Request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"ok": False, "error": "Некорректные данные"}, status=400)
+
+    order_id = int(data.get("order_id") or 0)
+    uid = int(data.get("user_id") or 0)
+    author_name = str(data.get("author_name") or "Покупатель").strip()[:40]
+    product_id = int(data.get("product_id") or 0)
+    product_name = str(data.get("product_name") or "").strip()
+    variant_name = str(data.get("variant_name") or "").strip()
+    rating = max(1, min(5, int(data.get("rating") or 5)))
+    text = str(data.get("text") or "").strip()[:600]
+
+    if not product_id or not text:
+        return web.json_response({"ok": False, "error": "Напишите текст отзыва"}, status=400)
+
+    now_str = datetime.now().strftime("%d.%m.%Y")
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute(
+        """
+        INSERT INTO reviews (order_id, user_id, author_name, product_id, product_name, variant_name, rating, text, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (order_id, uid, author_name, product_id, product_name, variant_name, rating, text, now_str),
+    )
+    rev_id = cur.lastrowid
+    conn.commit()
+    conn.close()
+
+    stars = "⭐" * rating
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="🗑 Удалить отзыв", callback_data=f"del_review:{rev_id}")]]
+    )
+    try:
+        await bot.send_message(
+            ADMIN_ID,
+            f"⭐ <b>Новый отзыв #{rev_id}</b>\n"
+            f"👤 {author_name}\n"
+            f"📦 {product_name}" + (f" • {variant_name}" if variant_name else "") + "\n"
+            f"{stars} ({rating}/5)\n\n"
+            f"💬 {text}",
+            reply_markup=kb,
         )
-        return
+    except Exception:
+        pass
 
-    pid = int(parts[1])
-    new_qty = int(parts[2])
-    opt_name = parts[3].strip() if len(parts) > 3 else ""
-
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM products WHERE id = ?", (pid,))
-        prod = cur.fetchone()
-        if not prod:
-            await message.answer("Товар с таким ID не найден.")
-            return
-
-        opts = json.loads(prod["options_json"] or "[]")
-        if opt_name and opts:
-            matched = False
-            for o in opts:
-                if o["name"].lower() == opt_name.lower():
-                    o["stock"] = new_qty
-                    matched = True
-                    break
-            if not matched:
-                opts.append({"name": opt_name, "stock": new_qty})
-            total_stock = sum(max(0, int(o.get("stock", 0))) for o in opts)
-            cur.execute(
-                "UPDATE products SET stock = ?, options_json = ? WHERE id = ?",
-                (total_stock, json.dumps(opts, ensure_ascii=False), pid),
-            )
-            conn.commit()
-            await message.answer(
-                f"✅ Обновлён вариант <b>{opt_name}</b> у товара <code>#{pid}</code>: {new_qty} шт. (Всего: {total_stock} шт.)",
-                parse_mode="HTML",
-            )
-        else:
-            cur.execute("UPDATE products SET stock = ? WHERE id = ?", (new_qty, pid))
-            conn.commit()
-            await message.answer(
-                f"✅ Общий остаток товара <code>#{pid}</code> обновлён: <b>{new_qty} шт.</b>",
-                parse_mode="HTML",
-            )
+    return web.json_response({"ok": True, "review_id": rev_id})
 
 
-@dp.message(Command("setprice"))
-async def cmd_setprice(message: Message):
-    if message.from_user.id != ADMIN_ID:
-        return
-    parts = message.text.split()
-    if len(parts) != 3 or not parts[1].isdigit():
-        await message.answer("Формат: <code>/setprice ID ЦЕНА</code>", parse_mode="HTML")
-        return
-    pid, new_price = int(parts[1]), float(parts[2])
-    with sqlite3.connect(DB_PATH) as conn:
-        cur = conn.cursor()
-        cur.execute("UPDATE products SET sell = ? WHERE id = ?", (new_price, pid))
-        conn.commit()
-    await message.answer(
-        f"✅ Розничная цена товара <code>#{pid}</code> обновлена: <b>{int(new_price)} ₽</b>",
-        parse_mode="HTML",
-    )
-
-
-@dp.callback_query(F.data.startswith("order_done:"))
-async def cb_order_done(callback: CallbackQuery):
-    order_id = int(callback.data.split(":")[1])
-    with sqlite3.connect(DB_PATH) as conn:
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute("SELECT * FROM orders WHERE id = ?", (order_id,))
-        order = cur.fetchone()
-        if not order:
-            await callback.answer("Заказ не найден", show_alert=True)
-            return
-        if order["status"] == "done":
-            await callback.answer("Заказ уже отмечен выполненным")
-            return
-
-        items = json.loads(order["items_json"])
-        for it in items:
-            pid = int(it["id"])
-            qty = int(it["qty"])
-            opt_selected = (it.get("option") or it.get("note") or "").strip()
-
-            cur.execute("SELECT stock, options_json FROM products WHERE id = ?", (pid,))
-            prod = cur.fetchone()
-            if not prod:
-                continue
-
-            opts = json.loads(prod["options_json"] or "[]")
-            if opts and opt_selected:
-                for o in opts:
-                    if o["name"].lower() == opt_selected.lower():
-                        o["stock"] = max(0, int(o.get("stock", 0)) - qty)
-                        break
-                new_total = sum(max(0, int(o.get("stock", 0))) for o in opts)
-                cur.execute(
-                    "UPDATE products SET stock = ?, options_json = ? WHERE id = ?",
-                    (new_total, json.dumps(opts, ensure_ascii=False), pid),
-                )
-            else:
-                new_total = max(0, int(prod["stock"] or 0) - qty)
-                cur.execute("UPDATE products SET stock = ? WHERE id = ?", (new_total, pid))
-
-        cur.execute("UPDATE orders SET status = 'done' WHERE id = ?", (order_id,))
-        conn.commit()
-
-    await callback.message.edit_text(
-        callback.message.html_text + "\n\n✅ <b>СТАТУС: ВЫПОЛНЕН (остатки по вкусам/цветам списаны)</b>",
-        parse_mode="HTML",
-    )
-    await callback.answer(f"Заказ №{order_id} выполнен!")
-
-
-@dp.callback_query(F.data.startswith("order_cancel:"))
-async def cb_order_cancel(callback: CallbackQuery):
-    order_id = int(callback.data.split(":")[1])
-    with sqlite3.connect(DB_PATH) as conn:
-        cur = conn.cursor()
-        cur.execute("UPDATE orders SET status = 'cancelled' WHERE id = ?", (order_id,))
-        conn.commit()
-
-    await callback.message.edit_text(
-        callback.message.html_text + "\n\n❌ <b>СТАТУС: ОТМЕНЁН</b>",
-        parse_mode="HTML",
-    )
-    await callback.answer(f"Заказ №{order_id} отменён.")
-
-
-# ================= АВТО-СВОДКА В 23:00 (UTC+5) =================
-async def daily_summary_scheduler():
-    last_sent_date = None
-    while True:
-        now = now_chelyabinsk()
-        today_str = now.strftime("%Y-%m-%d")
-        if now.hour == 23 and now.minute == 0 and last_sent_date != today_str:
-            last_sent_date = today_str
-            report = "🌙 <b>АВТОМАТИЧЕСКАЯ СВОДКА СМЕНЫ (23:00 ЧЛБ)</b>\n\n" + build_done_report(today_str)
-            try:
-                await bot.send_message(ADMIN_ID, report, parse_mode="HTML")
-            except Exception as e:
-                print(f"[WARN] Ошибка авто-отчета: {e}")
-        await asyncio.sleep(20)
-
-
-async def main():
-    init_db()
+async def start_web_server():
     app = web.Application()
-    app.router.add_get("/", handle_index)
-    app.router.add_get("/api/catalog", api_get_catalog)
-    app.router.add_get("/api/orders", api_get_user_orders)
-    app.router.add_post("/api/order", api_create_order)
-    app.router.add_get("/images/{name}", handle_image)
-    app.router.add_get("/{filename}", handle_static)
+    app.router.add_get("/", handle_static_file)
+    app.router.add_get("/{filename:(index\\.html|style\\.css|app\\.js)}", handle_static_file)
+    app.router.add_get("/images/{name:.+}", handle_image)
+
+    app.router.add_get("/api/products", api_products)
+    app.router.add_post("/api/track/visit", api_track_visit)
+    app.router.add_post("/api/track/view", api_track_view)
+    app.router.add_post("/api/orders", api_create_order)
+    app.router.add_get("/api/orders", api_get_orders)
+    app.router.add_get("/api/reviews", api_get_reviews)
+    app.router.add_post("/api/reviews", api_create_review)
 
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, "0.0.0.0", PORT)
     await site.start()
-    print(f"🚀 Сервер KOSMOS SHOP запущен: http://127.0.0.1:{PORT}")
+    logger.info("Веб-сервер запущен на порту %d", PORT)
+    return runner
 
-    asyncio.create_task(daily_summary_scheduler())
-    await dp.start_polling(bot)
+
+async def main():
+    init_db()
+    runner = await start_web_server()
+    try:
+        await dp.start_polling(bot)
+    finally:
+        await runner.cleanup()
+        await bot.session.close()
 
 
 if __name__ == "__main__":

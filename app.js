@@ -1,1041 +1,1008 @@
 const tg = window.Telegram?.WebApp;
 if (tg) {
-  tg.expand();
   tg.ready();
+  tg.expand();
 }
 
-// Полный резервный каталог (25 позиций / 122 шт.)
-const FALLBACK_PRODUCTS = [
-  // 1. Поды (8 шт.)
-  { id: 1, cat: "pods", brand: "Pasito", name: "Smoant Pasito II", file: "PASITO2", extra_files: "passito-3-500x400", strength: "До 80W • 2500 mAh", sell: 2300, stock: 1, badge: "hit", options: [{ name: "Изумрудный", stock: 1, image: "pasito2_emerald" }] },
-  { id: 2, cat: "pods", brand: "Xros", name: "Vaporesso XROS 6 Mini", file: "XROS6mini", extra_files: "", strength: "COREX • Компактный", sell: 1500, stock: 1, badge: "new", options: [{ name: "Оранжевый", stock: 1, image: "xros6mini_orange" }] },
-  { id: 3, cat: "pods", brand: "Xros", name: "Vaporesso XROS 5 Mini", file: "XROS5mini1", extra_files: "xros5mini,XROS5mini2", strength: "1000 mAh • COREX", sell: 1300, stock: 6, badge: "hit", options: [{ name: "Серый", stock: 4, image: "xros5mini_grey" }, { name: "Карбон", stock: 2, image: "xros5mini_carbon" }] },
+const tgUser = tg?.initDataUnsafe?.user || {
+  id: 0,
+  first_name: "Гость",
+  username: "",
+};
 
-  // 2. Жижи (61 шт.)
-  { id: 4, cat: "liquid", brand: "Podonki", name: "PODONKI PODGON 50 мг", file: "podonki_podgon", extra_files: "", strength: "50 мг", sell: 400, stock: 16, badge: "hit", options: [{ name: "Ментол-мята", stock: 7 }, { name: "Ананасовая газировка", stock: 4 }, { name: "Малина-хвоя", stock: 2 }, { name: "Сочная дыня", stock: 2 }, { name: "Классический бабл-гам", stock: 1 }] },
-  { id: 5, cat: "liquid", brand: "Duall", name: "DUALL 50 мг", file: "duall", extra_files: "", strength: "50 мг", sell: 400, stock: 13, badge: "hit", options: [{ name: "Манго-апельсин-мята", stock: 6 }, { name: "Манго-кумкват", stock: 3 }, { name: "Кола-лимон", stock: 1 }, { name: "Ледяное манго", stock: 1 }, { name: "Лимонные леденцы", stock: 1 }, { name: "Чай с манго", stock: 1 }] },
-  { id: 6, cat: "liquid", brand: "Skala", name: "SKALA 50 мг", file: "SKALA50MG", extra_files: "", strength: "50 мг", sell: 400, stock: 6, badge: "", options: [{ name: "Дыня со льдом", stock: 1 }, { name: "Кактус со льдом", stock: 1 }, { name: "Лимонад со льдом", stock: 1 }, { name: "Манго со льдом", stock: 1 }, { name: "Тархун со льдом", stock: 1 }, { name: "Эрл Грей со льдом", stock: 1 }] },
-  { id: 7, cat: "liquid", brand: "Puffmi", name: "PUFFMI 50 мг", file: "puffmi_liq", extra_files: "", strength: "50 мг", sell: 400, stock: 1, badge: "", options: [{ name: "Pear Lemonade", stock: 1 }] },
-  { id: 8, cat: "liquid", brand: "Delta", name: "DELTA 60 мг", file: "delta_liq", extra_files: "", strength: "60 мг", sell: 400, stock: 3, badge: "new", options: [{ name: "KillerBrov Mi&Bin", stock: 2 }, { name: "Red Bull зелёный", stock: 1 }] },
-  { id: 9, cat: "liquid", brand: "Podonki", name: "PODONKI & HYSTERIA 70 мг", file: "podonki_hysteria", extra_files: "", strength: "70 мг", sell: 450, stock: 5, badge: "hit", options: [{ name: "Cranberry Ice", stock: 1 }, { name: "Monster Energy", stock: 1 }, { name: "Peach Currant", stock: 1 }, { name: "Pear Lemonade", stock: 1 }, { name: "Watermelon Candy", stock: 1 }] },
-  { id: 10, cat: "liquid", brand: "Podonki", name: "PODONKI МЕДУЗА 70 мг", file: "podonki_meduza", extra_files: "", strength: "70 мг", sell: 450, stock: 1, badge: "", options: [{ name: "Ice Soda Cola", stock: 1 }] },
-  { id: 11, cat: "liquid", brand: "Hotspot", name: "HOTSPOT 70 мг", file: "hotspot", extra_files: "", strength: "70 мг", sell: 450, stock: 1, badge: "", options: [{ name: "Клубника-киви-базилик", stock: 1 }] },
-  { id: 12, cat: "liquid", brand: "Animal Love", name: "ANIMAL LOVE 80 мг", file: "ANIMMA80mg", extra_files: "", strength: "80 мг", sell: 450, stock: 13, badge: "hit", options: [{ name: "Апельсин-вишня", stock: 3 }, { name: "Ананас-апельсин", stock: 2 }, { name: "Персиковый лимонад", stock: 2 }, { name: "Тропический банан", stock: 2 }, { name: "Яблочный лимонад", stock: 2 }, { name: "Груша-малина-газировка", stock: 1 }, { name: "Яблоко-киви", stock: 1 }] },
-  { id: 13, cat: "liquid", brand: "Злая Монашка", name: "ЗЛАЯ МОНАШКА 80 мг", file: "monashka", extra_files: "", strength: "80 мг", sell: 450, stock: 2, badge: "new", options: [{ name: "Йогурт манго-маракуйя", stock: 1 }, { name: "Ягодный сорбет с грейпфрутом", stock: 1 }] },
-
-  // 3. Одноразки (30 шт.)
-  { id: 14, cat: "disposable", brand: "Pillow Talk", name: "Pillow Talk 40000", file: "PIllowTANK40k", extra_files: "", strength: "40 000 тяг", sell: 950, stock: 3, badge: "hit", options: [{ name: "King Fab", stock: 2 }, { name: "Арбуз-лёд", stock: 1 }] },
-  { id: 15, cat: "disposable", brand: "YOOZ", name: "YOOZ 25000 / LINKX 25000", file: "YOOZ25000", extra_files: "YOOZ25000 (1)", strength: "25 000 тяг", sell: 850, stock: 11, badge: "hit", options: [{ name: "Малина-лимон", stock: 3 }, { name: "Яблочный лимонад", stock: 2 }, { name: "Персик-лёд", stock: 1 }, { name: "Персик-манго-арбуз", stock: 1 }, { name: "Питая-клубника", stock: 1 }, { name: "Манго-персик", stock: 1 }, { name: "Ананас-мята-лёд", stock: 1 }, { name: "Клубника-арбуз", stock: 1 }] },
-  { id: 16, cat: "disposable", brand: "Funky Lands", name: "Funky Lands 15000", file: "FUnki_lands", extra_files: "FUnki_land1s", strength: "15 000 тяг", sell: 800, stock: 4, badge: "", options: [{ name: "Двойное яблоко-лёд", stock: 4 }] },
-  { id: 17, cat: "disposable", brand: "Geek Bar", name: "Geek Bar 32000", file: "geek_bar_32000", extra_files: "", strength: "32 000 тяг", sell: 800, stock: 2, badge: "new", options: [{ name: "Прохладный с мятой", stock: 1 }, { name: "Сочный персик-лёд", stock: 1 }] },
-  { id: 18, cat: "disposable", brand: "Puffmi", name: "Puffmi 16000", file: "puffmi_16000", extra_files: "", strength: "16 000 тяг", sell: 800, stock: 1, badge: "", options: [{ name: "Ледяной арбуз", stock: 1 }] },
-  { id: 19, cat: "disposable", brand: "YOOZ", name: "YOOZ 15000", file: "YOOZ15000 (1)", extra_files: "", strength: "15 000 тяг", sell: 800, stock: 1, badge: "", options: [{ name: "Мята", stock: 1 }] },
-  { id: 20, cat: "disposable", brand: "Twister Bar", name: "Twister Bar 9600", file: "twister_bar_9600", extra_files: "", strength: "9 600 тяг", sell: 450, stock: 3, badge: "", options: [{ name: "Лимонадная версия", stock: 1 }, { name: "Тропическая версия", stock: 1 }, { name: "Фруктовая версия", stock: 1 }] },
-  { id: 21, cat: "disposable", brand: "Geek Bar", name: "Geek Bar Meloso 30000", file: "geek_bar_meloso", extra_files: "", strength: "30 000 тяг", sell: 450, stock: 2, badge: "new", options: [{ name: "Кислый боярышник", stock: 2 }] },
-  { id: 22, cat: "disposable", brand: "Puffmi", name: "Puffmi 12000", file: "puffmi_12000", extra_files: "", strength: "12 000 тяг", sell: 400, stock: 3, badge: "", options: [{ name: "Табак", stock: 2 }, { name: "Имбирное пиво", stock: 1 }] },
-
-  // 4. Расходники (14 шт.)
-  { id: 23, cat: "consumable", brand: "Xros", name: "Картридж Vaporesso XROS 0.6Ω", file: "kartridj0.6", extra_files: "", strength: "0.6 Ω • COREX", sell: 300, stock: 11, badge: "hit", options: [] },
-  { id: 24, cat: "consumable", brand: "Aegis", name: "Картридж Aegis Hero 5", file: "kartridj_hero5", extra_files: "", strength: "Для Aegis Hero 5", sell: 300, stock: 2, badge: "", options: [] },
-  { id: 25, cat: "consumable", brand: "Pasito", name: "Испаритель Smoant Pasito 2/3 (K-5, 0.15Ω, 70–90W)", file: "Pasito2u3_ispariteli", extra_files: "", strength: "0.15 Ω • 70–90W", sell: 300, stock: 1, badge: "", options: [] },
-
-  // 5. Снюс / Пластинки (9 шт.)
-  { id: 26, cat: "snus", brand: "Delta & Burn", name: "Снюс / Никпаки Delta & Burn", file: "snus_delta", extra_files: "", strength: "Шайбы • Никпаки", sell: 400, stock: 6, badge: "hit", options: [{ name: "Delta Adrenaline Rush Hot Effect", stock: 2 }, { name: "Delta KillerBrov Triple Shot", stock: 2 }, { name: "Delta Burn Energy Фруктовый пунш", stock: 1 }, { name: "Burn Яблоко-киви", stock: 1 }] },
-  { id: 27, cat: "snus", brand: "Adrenaline", name: "Снюс / Никпаки Adrenaline", file: "snus_adrenaline", extra_files: "", strength: "Шайбы • Никпаки", sell: 400, stock: 3, badge: "new", options: [{ name: "Adrenaline Vitamin Power", stock: 1 }, { name: "Adrenaline Energy Power", stock: 1 }, { name: "Adrenaline Pepsi", stock: 1 }] }
+// ================= ТОЧКИ ВСТРЕЧИ ЧЕЛЯБИНСК =================
+const PICKUP_POINTS = [
+  // ЧТЗ
+  {
+    id: "teatr_chtz",
+    district: "chtz",
+    districtName: "ЧТЗ",
+    name: "Театр ЧТЗ",
+    lat: 55.1612,
+    lon: 61.4488,
+    landmark: "Главный вход / остановка «Театр ЧТЗ» (просп. Ленина)",
+    transport: "Трамваи № 5, 18, 22; автобусы № 4, 18, 123 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Самовывоз в любое время, по договорённости",
+    minOrder: 0,
+  },
+  {
+    id: "sad_pobedy",
+    district: "chtz",
+    districtName: "ЧТЗ",
+    name: "Сад Победы",
+    lat: 55.1714,
+    lon: 61.4545,
+    landmark: "Вход у Додо Пиццы (со стороны ул. Героев Танкограда / Салютной)",
+    transport: "Маршрутки № 19, 32, 78; автобусы № 1, 4, 34; троллейбус № 19 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "gorki",
+    district: "chtz",
+    districtName: "ЧТЗ",
+    name: "ТРК Горки",
+    lat: 55.1647,
+    lon: 61.4259,
+    landmark: "Главный вход со стороны ул. Артиллерийской / ост. «ТРК Горки»",
+    transport: "Трамваи; автобусы № 2, 4, 9; троллейбусы № 10, 19 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "strela",
+    district: "chtz",
+    districtName: "ЧТЗ",
+    name: "Стрела",
+    lat: 55.1825,
+    lon: 61.4272,
+    landmark: "Перекрёсток ул. Горького и просп. Победы / ост. «Стрела»",
+    transport: "Трамваи; маршрутка № 19; автобус № 8 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  // ЧУРИЛОВО
+  {
+    id: "davydova",
+    district: "churilovo",
+    districtName: "Чурилово",
+    name: "Ост. Виктора Давыдова",
+    lat: 55.1818,
+    lon: 61.5315,
+    landmark: "Остановка «Виктора Давыдова» (рядом Детская библиотека № 19 / ул. Трашутина)",
+    transport: "Автобусы № 2, 34, 43 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  // ЦЕНТР И ТЕПЛОТЕХ
+  {
+    id: "teploteh",
+    district: "center",
+    districtName: "Центр / Теплотех",
+    name: "Теплотех",
+    lat: 55.1835,
+    lon: 61.3982,
+    landmark: "Встреча у Бургер Кинга (перекрёсток просп. Победы и ул. Кирова)",
+    transport: "Трамваи, троллейбусы, автобусы (посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "cirk",
+    district: "center",
+    districtName: "Центр / Теплотех",
+    name: "Цирк",
+    lat: 55.1723,
+    lon: 61.4008,
+    landmark: "Площадь перед главным входом Челябинского цирка (ул. Кирова)",
+    transport: "Трамваи № 3, 14, 16, 22; автобусы № 8, 18, 71 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "kirovka",
+    district: "center",
+    districtName: "Центр / Теплотех",
+    name: "Кировка",
+    lat: 55.1604,
+    lon: 61.4026,
+    landmark: "Пересечение Кировки и просп. Ленина (ост. «Площадь Революции» / «Алое поле»)",
+    transport: "Троллейбусы № 10, 12, 19; автобусы (посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "megapolis",
+    district: "center",
+    districtName: "Центр / Теплотех",
+    name: "КРК Мегаполис",
+    lat: 55.1682,
+    lon: 61.3917,
+    landmark: "Центральный вход со стороны Свердловского проспекта",
+    transport: "Автобусы № 15, 18, 35, 51; троллейбус № 12 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "trk_ural",
+    district: "center",
+    districtName: "Центр / Теплотех",
+    name: "ТРК Урал",
+    lat: 55.1565,
+    lon: 61.3960,
+    landmark: "Главный вход со стороны ул. Воровского / ост. «ТРК Урал»",
+    transport: "Автобусы № 2, 14, 51, 64; троллейбус № 12 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "kurchatov",
+    district: "center",
+    districtName: "Центр / Теплотех",
+    name: "Пам. Курчатова",
+    lat: 55.1592,
+    lon: 61.3672,
+    landmark: "Площадка у памятника / ост. «ЮУрГУ» (просп. Ленина)",
+    transport: "Автобусы № 4, 15, 18, 64, 123; троллейбусы № 10, 19 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  // СЕВЕРО-ЗАПАД (ОТ 800 ₽)
+  {
+    id: "fokus",
+    district: "sz",
+    districtName: "Северо-Запад",
+    name: "ТРК Фокус",
+    lat: 55.1972,
+    lon: 61.3125,
+    landmark: "Вход со стороны ул. Молдавской / Комсомольского просп.",
+    transport: "Автобусы № 18, 31; троллейбусы № 12, 14, 17 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно от 800 ₽ • Встреча по договорённости, писать заранее, доставка от 30 мин",
+    minOrder: 800,
+  },
+  {
+    id: "kosmos",
+    district: "sz",
+    districtName: "Северо-Запад",
+    name: "ТК Космос",
+    lat: 55.1886,
+    lon: 61.3005,
+    landmark: "Вход со стороны ул. Чичерина / просп. Победы",
+    transport: "Трамваи; автобусы № 9, 31, 34, 64 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно от 800 ₽ • Встреча по договорённости, писать заранее, доставка от 30 мин",
+    minOrder: 800,
+  },
+  {
+    id: "topolinka",
+    district: "sz",
+    districtName: "Северо-Запад",
+    name: "Тополинка",
+    lat: 55.1645,
+    lon: 61.2980,
+    landmark: "Тополиная аллея (ул. Университетская Набережная / ул. Академика Королёва)",
+    transport: "Автобусы № 18, 51, 64, 71 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно от 800 ₽ • Встреча по договорённости, писать заранее, доставка от 30 мин",
+    minOrder: 800,
+  },
+  {
+    id: "rodnik",
+    district: "sz",
+    districtName: "Северо-Запад",
+    name: "ТРК Родник",
+    lat: 55.1714,
+    lon: 61.3621,
+    landmark: "Главный вход со стороны ул. Труда / ул. Северо-Крымской",
+    transport: "Автобусы № 8, 9, 15, 18, 71 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно от 800 ₽ • Встреча по договорённости, писать заранее, доставка от 30 мин",
+    minOrder: 800,
+  },
+  {
+    id: "kashirinyh_line",
+    district: "sz",
+    districtName: "Северо-Запад",
+    name: "Вдоль ул. Братьев Кашириных",
+    lat: 55.1814,
+    lon: 61.3360,
+    landmark: "От ул. Чичерина / Лукойл до Магнит Экстра и Родника (укажи дом в комментарии)",
+    transport: "Встреча по линии ул. Братьев Кашириных",
+    conditions: "Бесплатно от 800 ₽ • Доставка по договорённости от 30 мин",
+    minOrder: 800,
+  },
+  // ЛЕНИНСКИЙ
+  {
+    id: "almaz",
+    district: "leninsky",
+    districtName: "Ленинский",
+    name: "ТРЦ Алмаз",
+    lat: 55.1342,
+    lon: 61.4480,
+    landmark: "Главный вход со стороны Копейского шоссе / ост. «ТРЦ Алмаз»",
+    transport: "Автобус № 123; маршрутки № 19, 32; троллейбус № 10 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "avrora",
+    district: "leninsky",
+    districtName: "Ленинский",
+    name: "Аврора",
+    lat: 55.1180,
+    lon: 61.4305,
+    landmark: "Перекрёсток ул. Гагарина и ул. Дзержинского / ост. «Аврора»",
+    transport: "Маршрутки № 19, 32; троллейбус № 10 (и др. — посмотреть на картах)",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
+  {
+    id: "gagarina_line",
+    district: "leninsky",
+    districtName: "Ленинский",
+    name: "Вдоль ул. Гагарина",
+    lat: 55.1285,
+    lon: 61.4360,
+    landmark: "От автодороги Меридиан / Квартал КБС до Авроры (укажи дом в комментарии)",
+    transport: "Встреча по линии ул. Гагарина",
+    conditions: "Бесплатно • Встреча по договорённости, писать заранее",
+    minOrder: 0,
+  },
 ];
 
-let allProducts = [...FALLBACK_PRODUCTS];
-let favorites = [];
-try {
-  favorites = JSON.parse(localStorage.getItem("kosmos_favs") || "[]");
-  if (!Array.isArray(favorites)) favorites = [];
-} catch (e) {
-  favorites = [];
-}
+const DELIVERY_LINES = [
+  {
+    pointId: "kashirinyh_line",
+    coords: [
+      [55.1745, 61.3075],
+      [55.1815, 61.3205],
+      [55.1815, 61.3470],
+      [55.1810, 61.3620],
+      [55.1714, 61.3621],
+    ],
+  },
+  {
+    pointId: "gagarina_line",
+    coords: [
+      [55.1392, 61.4408],
+      [55.1285, 61.4358],
+      [55.1180, 61.4305],
+    ],
+  },
+];
 
-// Защищенный парсинг корзины: ключи формата "id" или "id::Вкус/Цвет" -> число qty
-let cart = {};
-try {
-  const rawCart = JSON.parse(localStorage.getItem("kosmos_cart_v2") || "{}");
-  if (rawCart && typeof rawCart === "object" && !Array.isArray(rawCart)) {
-    for (const [k, v] of Object.entries(rawCart)) {
-      const num = typeof v === "number" ? v : (v && typeof v === "object" ? Number(v.qty) : Number(v));
-      if (Number.isFinite(num) && num > 0) {
-        cart[k] = Math.round(num);
-      }
-    }
-  }
-} catch (e) {
-  cart = {};
-}
-localStorage.setItem("kosmos_cart_v2", JSON.stringify(cart));
+// ================= СОСТОЯНИЕ =================
+let products = [];
+let managerUsername = "KOSMOS1_SH0P1_BOT";
+let currentCategory = "all";
+let onlyFavorites = false;
+let searchQuery = "";
+let favorites = new Set(JSON.parse(localStorage.getItem("kosmos_favs") || "[]"));
+let cart = JSON.parse(localStorage.getItem("kosmos_cart") || "[]");
+let selectedPointId = localStorage.getItem("kosmos_point") || "teatr_chtz";
+let mapInstance = null;
+let mapMarkersLayer = null;
+let activeDistrict = "all";
+let reviewRating = 5;
+let activeReviewOrder = null;
 
-// Выбранный цвет на карточках подов (id -> название цвета)
-let selectedCardOption = {};
-
-let activeCategory = "all";
-let activeSubfilter = "all";
-let selectedDateMode = "Сегодня";
-let selectedPayment = "Перевод";
-
-const CATEGORY_NAMES = {
-  all: "Популярное",
-  liquid: "Жидкости",
-  pods: "Под-системы",
-  disposable: "Одноразки",
-  consumable: "Расходники",
-  snus: "Снюс / Пластинки",
-};
-
-const DISTRICT_LANDMARKS = {
-  "ЧТЗ": ["ТРК Горки", "Комсомольская пл.", "Сад Победы", "Башня"],
-  "Центральный": ["Алое Поле", "Пл. Революции", "ТРК Урал", "Кировка"],
-  "Северо-Запад": ["ТРК Родник", "ТРК Фокус", "ТРК Космос", "Прииск"],
-  "Теплотех": ["Теплотехнический ин-т", "Киномакс Победа", "Перекресток Кирова/Победы"],
-  "Ленинский": ["ТРК Алмаз", "Аврора", "ДК ЧТПЗ"],
-  "Советский": ["ТК Синегорье", "Ж/Д Вокзал", "Гостиница Меридиан"],
-};
-
-function showToast(text) {
-  const toast = document.getElementById("toast");
-  toast.textContent = text;
-  toast.classList.remove("hidden");
+// ================= ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ =================
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.remove("hidden");
   clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 1800);
+  window._toastTimer = setTimeout(() => el.classList.add("hidden"), 2300);
 }
 
-function makeCartKey(pid, optionName) {
-  const cleanOpt = (optionName || "").trim();
-  return cleanOpt ? `${pid}::${cleanOpt}` : `${pid}`;
+function formatPrice(n) {
+  return `${Number(n || 0).toLocaleString("ru-RU")} ₽`;
 }
 
-function parseCartKey(key) {
-  const idx = key.indexOf("::");
-  if (idx === -1) return { id: Number(key), option: "" };
-  return {
-    id: Number(key.slice(0, idx)),
-    option: key.slice(idx + 2),
-  };
+function saveCart() {
+  localStorage.setItem("kosmos_cart", JSON.stringify(cart));
+  updateBadges();
 }
 
-function getProductCartCount(pid) {
-  let count = 0;
-  for (const [k, qty] of Object.entries(cart)) {
-    const parsed = parseCartKey(k);
-    if (parsed.id === pid) count += qty;
-  }
-  return count;
+function saveFavs() {
+  localStorage.setItem("kosmos_favs", JSON.stringify([...favorites]));
+  updateBadges();
 }
 
-// ================= 1. ПРОВЕРКА ВОЗРАСТА 18+ =================
-function initAgeGate() {
-  const modal = document.getElementById("age-modal");
-  if (localStorage.getItem("kosmos_age_ok") !== "1") {
-    modal.classList.remove("hidden");
-  }
-  document.getElementById("age-confirm-btn").addEventListener("click", () => {
-    localStorage.setItem("kosmos_age_ok", "1");
-    modal.classList.add("hidden");
-  });
-  document.getElementById("age-deny-btn").addEventListener("click", () => {
-    document.querySelector(".age-box").innerHTML = `
-      <div class="age-badge">18+</div>
-      <h2>Доступ закрыт</h2>
-      <p>Магазин предназначен строго для совершеннолетних пользователей (18+).</p>
-    `;
-  });
+function updateBadges() {
+  const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+  const cartBadge = document.getElementById("cartNavBadge");
+  cartBadge.textContent = cartCount;
+  cartBadge.classList.toggle("hidden", cartCount === 0);
+
+  const favBadge = document.getElementById("favCountBadge");
+  favBadge.textContent = favorites.size;
+  favBadge.classList.toggle("hidden", favorites.size === 0);
 }
 
-// ================= 2. АВТО-ВИТРИНА STORIES (7.5 СЕК) =================
-function initShowcase() {
-  const slides = document.querySelectorAll(".story-slide");
-  const barsContainer = document.getElementById("story-bars");
-  const total = slides.length;
-  let current = 0;
-  let progress = 0;
-  let paused = false;
-  const duration = 7500;
-  const step = 100;
-
-  barsContainer.innerHTML = Array.from({ length: total })
-    .map(() => `<div class="story-bar"><div class="story-bar-fill"></div></div>`)
-    .join("");
-  const fills = barsContainer.querySelectorAll(".story-bar-fill");
-
-  function showSlide(index) {
-    current = (index + total) % total;
-    progress = 0;
-    slides.forEach((s, i) => s.classList.toggle("active", i === current));
-    fills.forEach((f, i) => {
-      f.style.width = i < current ? "100%" : "0%";
-    });
-  }
-
-  setInterval(() => {
-    if (paused) return;
-    progress += step;
-    const pct = Math.min(100, (progress / duration) * 100);
-    if (fills[current]) fills[current].style.width = `${pct}%`;
-    if (progress >= duration) {
-      showSlide(current + 1);
-    }
-  }, step);
-
-  document.getElementById("story-prev").addEventListener("click", () => showSlide(current - 1));
-  document.getElementById("story-next").addEventListener("click", () => showSlide(current + 1));
-
-  let startX = 0;
-  const showcase = document.getElementById("showcase");
-  showcase.addEventListener("touchstart", (e) => {
-    paused = true;
-    startX = e.touches[0].clientX;
-  });
-  showcase.addEventListener("touchend", (e) => {
-    paused = false;
-    const diff = e.changedTouches[0].clientX - startX;
-    if (Math.abs(diff) > 40) {
-      showSlide(diff > 0 ? current - 1 : current + 1);
-    }
-  });
+function openModal(id) {
+  document.getElementById(id).classList.remove("hidden");
 }
 
-// ================= 3. КАТАЛОГ, ВКЛАДКИ ЦВЕТОВ И ВЫБОР ВКУСОВ =================
-async function loadCatalog() {
+function closeModal(id) {
+  document.getElementById(id).classList.add("hidden");
+}
+
+// ================= ЗАГРУЗКА ДАННЫХ =================
+async function trackVisit() {
   try {
-    const res = await fetch("/api/catalog");
-    const data = await res.json();
-    if (data.ok && Array.isArray(data.products) && data.products.length > 0) {
-      allProducts = data.products;
-    }
-  } catch (e) {
-    console.warn("Используется резервный каталог:", e);
-  }
-
-  const totalUnits = allProducts.reduce((acc, p) => acc + (Number(p.stock) || 0), 0);
-  const stockEl = document.getElementById("profile-total-stock");
-  if (stockEl) stockEl.textContent = `${totalUnits} шт.`;
-
-  renderProducts();
-  renderCart();
-}
-
-function buildSubfilters() {
-  const bar = document.getElementById("subfilters-bar");
-  if (activeCategory === "all") {
-    bar.classList.add("hidden");
-    return;
-  }
-
-  let options = ["all"];
-  if (activeCategory === "liquid") {
-    options.push("50 мг", "60 мг", "70 мг", "80 мг");
-  } else if (activeCategory === "pods") {
-    options.push("Xros", "Pasito", "Серый", "Карбон", "Оранжевый", "Изумрудный");
-  } else if (activeCategory === "disposable") {
-    options.push("Pillow Talk", "YOOZ", "Funky Lands", "Geek Bar", "Puffmi", "Twister Bar");
-  } else if (activeCategory === "consumable") {
-    options.push("Xros", "Aegis", "Pasito");
-  } else if (activeCategory === "snus") {
-    options.push("Delta & Burn", "Adrenaline");
-  }
-
-  bar.innerHTML = options
-    .map(
-      (opt) =>
-        `<button class="subfilter-chip ${activeSubfilter === opt ? "active" : ""}" data-sub="${opt}">
-          ${opt === "all" ? "Все" : opt}
-        </button>`
-    )
-    .join("");
-  bar.classList.remove("hidden");
-
-  bar.querySelectorAll(".subfilter-chip").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeSubfilter = btn.dataset.sub;
-      buildSubfilters();
-      renderProducts();
+    await fetch("/api/track/visit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: tgUser.id || 0,
+        username: tgUser.username || "",
+        first_name: tgUser.first_name || "",
+      }),
     });
-  });
+  } catch (e) {}
 }
 
-function createProductCardHTML(p) {
-  const isFav = favorites.includes(p.id);
-  const inCartQty = getProductCartCount(p.id);
-  const opts = Array.isArray(p.options) ? p.options.filter((o) => Number(o.stock) > 0) : [];
-
-  if (opts.length > 0 && !selectedCardOption[p.id]) {
-    selectedCardOption[p.id] = opts[0].name;
-  }
-
-  let badgeHTML = "";
-  if (p.stock <= 0) {
-    badgeHTML = `<span class="card-badge badge-out">Нет в наличии</span>`;
-  } else if (p.badge === "hit") {
-    badgeHTML = `<span class="card-badge badge-hit">🔥 Хит</span>`;
-  } else if (p.badge === "new") {
-    badgeHTML = `<span class="card-badge badge-new">💥 Новинка</span>`;
-  }
-
-  const activeOptObj = opts.find((o) => o.name === selectedCardOption[p.id]) || opts[0];
-  const primaryImgFile = activeOptObj?.image ? activeOptObj.image : p.file;
-  const fallbackMainImg = `/images/${encodeURIComponent(p.file)}`;
-  const placeholderImg = `https://placehold.co/300x300/181a20/c084fc?text=${encodeURIComponent(p.name)}`;
-
-  // Для подов — вкладки расцветок прямо на карточке
-  let optionsBlockHTML = "";
-  if (p.cat === "pods" && opts.length > 0) {
-    optionsBlockHTML = `
-      <div class="card-color-tabs">
-        ${opts
-          .map(
-            (o) => `
-            <button type="button" class="color-tab-btn ${selectedCardOption[p.id] === o.name ? "active" : ""}"
-                    data-color-pid="${p.id}" data-color-name="${o.name}">
-              ${o.name} (${o.stock})
-            </button>`
-          )
-          .join("")}
-      </div>
-    `;
-  } else if (opts.length > 0) {
-    const labelText =
-      opts.length === 1
-        ? `Вкус: ${opts[0].name} (${opts[0].stock} шт.)`
-        : `Выбрать вкус (${opts.length} вид. • ${p.stock} шт.) ▾`;
-    optionsBlockHTML = `
-      <button type="button" class="flavor-hint-btn" data-open="${p.id}">
-        ${labelText}
-      </button>
-    `;
-  }
-
-  const subText = `${p.strength ? p.strength + " • " : ""}В наличии: ${p.stock} шт.`;
-  const qtyBadge = inCartQty > 0 ? `<span class="in-cart-dot">${inCartQty}</span>` : "";
-
-  return `
-    <div class="product-card" data-id="${p.id}">
-      ${badgeHTML}
-      <button class="fav-btn ${isFav ? "active" : ""}" data-fav="${p.id}">♥</button>
-      <div class="card-img-wrap" data-open="${p.id}">
-        <img id="card-img-${p.id}" src="/images/${encodeURIComponent(primaryImgFile)}" alt="${p.name}" loading="lazy"
-             onerror="if(this.src.indexOf('${encodeURIComponent(p.file)}')===-1){this.src='${fallbackMainImg}';}else{this.src='${placeholderImg}';}" />
-      </div>
-      <div>
-        <div class="card-title" data-open="${p.id}">${p.name}</div>
-        <div class="card-sub">${subText}</div>
-        ${optionsBlockHTML}
-        <div class="card-bottom">
-          <span class="card-price">${Math.round(p.sell).toLocaleString("ru-RU")} ₽</span>
-          <button class="add-btn" data-add="${p.id}">+${qtyBadge}</button>
-        </div>
-      </div>
-    </div>
-  `;
+async function trackProductView(productId) {
+  try {
+    await fetch("/api/track/view", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ product_id: productId, user_id: tgUser.id || 0 }),
+    });
+  } catch (e) {}
 }
 
+async function loadProducts() {
+  const res = await fetch("/api/products");
+  const data = await res.json();
+  products = data.products || [];
+  if (data.manager) managerUsername = data.manager;
+  renderProducts();
+}
+
+// ================= КАТАЛОГ (ВАРИАНТ 2: ПЛОТНЫЙ МАРКЕТПЛЕЙС) =================
 function renderProducts() {
-  const query = document.getElementById("search-input").value.trim().toLowerCase();
-  const grid = document.getElementById("products-grid");
+  const grid = document.getElementById("productsGrid");
+  const q = searchQuery.trim().toLowerCase();
 
-  const filtered = allProducts.filter((p) => {
-    if (activeCategory !== "all" && p.cat !== activeCategory) return false;
-    if (activeSubfilter !== "all") {
-      const subLower = activeSubfilter.toLowerCase();
-      const matchBrand = p.brand && p.brand.toLowerCase() === subLower;
-      const matchStrength = p.strength && p.strength.toLowerCase() === subLower;
-      const matchOpt =
-        Array.isArray(p.options) &&
-        p.options.some((o) => o.name.toLowerCase().includes(subLower) && Number(o.stock) > 0);
-      if (!matchBrand && !matchStrength && !matchOpt) return false;
-    }
-    if (query) {
-      const optsText = Array.isArray(p.options) ? p.options.map((o) => o.name).join(" ") : "";
-      const hay = `${p.name} ${p.brand} ${p.strength} ${optsText}`.toLowerCase();
-      if (!hay.includes(query)) return false;
+  const filtered = products.filter((p) => {
+    if (onlyFavorites && !favorites.has(p.id)) return false;
+    if (currentCategory !== "all" && p.category !== currentCategory) return false;
+    if (q) {
+      const inName = p.name.toLowerCase().includes(q);
+      const inVars = p.variants.some((v) => v.name.toLowerCase().includes(q));
+      if (!inName && !inVars) return false;
     }
     return true;
   });
 
-  if (filtered.length === 0) {
-    grid.innerHTML = `<p style="grid-column: 1/-1; color: #8b909a; padding: 24px 0; text-align:center;">По вашему запросу ничего не найдено</p>`;
+  document.getElementById("catalogTitle").textContent = onlyFavorites
+    ? "Избранное ❤️"
+    : "Каталог 🔥";
+  document.getElementById("catalogCount").textContent = `${filtered.length} поз.`;
+
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">Ничего не найдено</div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered
+    .map((p) => {
+      const availVars = p.variants.filter((v) => v.stock > 0);
+      const isOut = p.total_stock <= 0 || availVars.length === 0;
+      const isFav = favorites.has(p.id);
+      const badgeClass = p.badge.includes("Новинка") ? "card-badge new" : "card-badge";
+      const badgeHtml = p.badge ? `<span class="${badgeClass}">${p.badge}</span>` : "";
+      const ratingHtml = p.reviews_count
+        ? `<div class="card-rating-mini">★ ${p.rating_avg} (${p.reviews_count})</div>`
+        : "";
+      const optionsHtml = isOut
+        ? `<option value="">Нет в наличии</option>`
+        : availVars
+            .map((v) => `<option value="${v.id}">${v.name}${v.stock > 1 ? ` (${v.stock})` : ""}</option>`)
+            .join("");
+
+      return `
+        <article class="product-card" data-pid="${p.id}">
+          <div class="card-img-box" onclick="openProductModal(${p.id})">
+            ${badgeHtml}
+            <button class="card-fav-btn ${isFav ? "active" : ""}" onclick="event.stopPropagation(); toggleFavorite(${p.id})" aria-label="Избранное">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="${isFav ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2.2">
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+            </button>
+            <img src="/images/${encodeURIComponent(p.image)}" alt="${p.name}" loading="lazy" />
+          </div>
+          <div class="card-body">
+            <div class="card-price-row">
+              <span class="card-price">${formatPrice(p.price)}</span>
+              <span class="card-stock ${isOut ? "out" : ""}">
+                ${isOut ? "Нет" : `${p.total_stock} шт. в наличии`}
+              </span>
+            </div>
+            <div class="card-title" onclick="openProductModal(${p.id})">${p.name}</div>
+            ${ratingHtml}
+            <div class="card-controls">
+              <select class="variant-select" id="sel-${p.id}" ${isOut ? "disabled" : ""}>
+                ${optionsHtml}
+              </select>
+              <button class="add-square-btn" ${isOut ? "disabled" : ""} onclick="addFromCard(${p.id})">+</button>
+            </div>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+}
+
+window.toggleFavorite = function (pid) {
+  if (favorites.has(pid)) {
+    favorites.delete(pid);
+    showToast("Убрано из избранного");
   } else {
-    grid.innerHTML = filtered.map(createProductCardHTML).join("");
+    favorites.add(pid);
+    showToast("Добавлено в избранное ❤️");
   }
+  saveFavs();
+  renderProducts();
+};
 
-  bindCardEvents(grid);
-}
-
-function renderFavorites() {
-  const grid = document.getElementById("favorites-grid");
-  const favItems = allProducts.filter((p) => favorites.includes(p.id));
-  grid.innerHTML = favItems.length
-    ? favItems.map(createProductCardHTML).join("")
-    : `<p style="grid-column: 1/-1; color: #8b909a; text-align:center; padding: 24px 0;">Нажмите ♥ на карточке товара, чтобы добавить его в избранное</p>`;
-  bindCardEvents(grid);
-}
-
-function bindCardEvents(container) {
-  // Переключение вкладок расцветок на карточках подов
-  container.querySelectorAll("[data-color-pid]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const pid = Number(btn.dataset.colorPid);
-      const colorName = btn.dataset.colorName;
-      selectedCardOption[pid] = colorName;
-      renderProducts();
-      renderFavorites();
-    });
-  });
-
-  // Нажатие на "+"
-  container.querySelectorAll("[data-add]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const pid = Number(btn.dataset.add);
-      const p = allProducts.find((x) => x.id === pid);
-      if (!p) return;
-
-      const availOpts = Array.isArray(p.options) ? p.options.filter((o) => Number(o.stock) > 0) : [];
-      if (p.cat === "pods" && availOpts.length > 0) {
-        const chosenColor = selectedCardOption[pid] || availOpts[0].name;
-        addToCart(pid, chosenColor);
-      } else if (availOpts.length === 1) {
-        addToCart(pid, availOpts[0].name);
-      } else if (availOpts.length > 1) {
-        // Если у жидкости/одноразки/снюса несколько вкусов — открываем выбор вкуса
-        openProductModal(pid);
-      } else {
-        addToCart(pid, "");
-      }
-    });
-  });
-
-  container.querySelectorAll("[data-fav]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleFav(Number(btn.dataset.fav));
-    });
-  });
-
-  container.querySelectorAll("[data-open]").forEach((el) => {
-    el.addEventListener("click", () => openProductModal(Number(el.dataset.open)));
-  });
-}
-
-function openProductModal(id) {
-  const p = allProducts.find((item) => item.id === id);
-  if (!p) return;
-
-  const opts = Array.isArray(p.options) ? p.options : [];
-  const availOpts = opts.filter((o) => Number(o.stock) > 0);
-  let currentModalOption =
-    selectedCardOption[p.id] && availOpts.some((o) => o.name === selectedCardOption[p.id])
-      ? selectedCardOption[p.id]
-      : availOpts[0]?.name || "";
-
-  function renderModalGallery(optName) {
-    const optObj = opts.find((o) => o.name === optName);
-    const files = [
-      ...(optObj?.image ? [optObj.image] : []),
-      p.file,
-      ...(p.extra_files ? p.extra_files.split(",") : []),
-    ]
-      .map((s) => s.trim())
-      .filter(Boolean);
-
-    const uniqueFiles = [...new Set(files)];
-    const fallbackMain = `/images/${encodeURIComponent(p.file)}`;
-    const placeholder = `https://placehold.co/300x300/181a20/c084fc?text=${encodeURIComponent(p.name)}`;
-
-    document.getElementById("modal-gallery").innerHTML = uniqueFiles
-      .map(
-        (f) =>
-          `<img src="/images/${encodeURIComponent(f)}" alt="${p.name}"
-                onerror="if(this.src.indexOf('${encodeURIComponent(p.file)}')===-1){this.src='${fallbackMain}';}else{this.src='${placeholder}';}" />`
-      )
-      .join("");
+function addToCart(product, variantId) {
+  const variant = product.variants.find((v) => v.id === Number(variantId));
+  if (!variant || variant.stock <= 0) {
+    showToast("Нет в наличии");
+    return;
   }
-
-  renderModalGallery(currentModalOption);
-
-  document.getElementById("modal-prod-title").textContent = p.name;
-  document.getElementById("modal-prod-sub").textContent = `${
-    p.strength ? p.strength + " • " : ""
-  }Всего в наличии: ${p.stock} шт.`;
-  document.getElementById("modal-prod-price").textContent = `${Math.round(p.sell).toLocaleString("ru-RU")} ₽`;
-
-  const optionsWrap = document.getElementById("modal-options-wrap");
-  const optionsList = document.getElementById("modal-options-list");
-  const optionsLabel = document.getElementById("modal-options-label");
-
-  if (opts.length > 0) {
-    optionsLabel.textContent = p.cat === "pods" ? "Выберите цвет устройства:" : "Выберите вкус (в наличии):";
-    optionsList.innerHTML = opts
-      .map((o) => {
-        const isOut = Number(o.stock) <= 0;
-        const isActive = o.name === currentModalOption;
-        return `
-          <button type="button" class="option-choice-btn ${isActive ? "active" : ""} ${isOut ? "disabled" : ""}"
-                  data-opt-name="${o.name}">
-            <span>${o.name}</span>
-            <span class="option-stock-tag">${isOut ? "Нет в наличии" : `${o.stock} шт.`}</span>
-          </button>
-        `;
-      })
-      .join("");
-    optionsWrap.classList.remove("hidden");
-
-    optionsList.querySelectorAll(".option-choice-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        currentModalOption = btn.dataset.optName;
-        selectedCardOption[p.id] = currentModalOption;
-        optionsList.querySelectorAll(".option-choice-btn").forEach((b) =>
-          b.classList.toggle("active", b.dataset.optName === currentModalOption)
-        );
-        renderModalGallery(currentModalOption);
-      });
-    });
-  } else {
-    optionsWrap.classList.add("hidden");
-  }
-
-  document.getElementById("modal-add-btn").onclick = () => {
-    if (opts.length > 0 && !currentModalOption) {
-      alert("Выберите доступный вкус или цвет!");
+  const existing = cart.find((c) => c.variant_id === variant.id);
+  if (existing) {
+    if (existing.qty >= variant.stock) {
+      showToast(`Максимум в наличии: ${variant.stock} шт.`);
       return;
     }
-    addToCart(p.id, currentModalOption);
-    document.getElementById("product-modal").classList.add("hidden");
+    existing.qty += 1;
+  } else {
+    cart.push({
+      product_id: product.id,
+      variant_id: variant.id,
+      product_name: product.name,
+      variant_name: variant.name,
+      price: product.price,
+      image: product.image,
+      max_stock: variant.stock,
+      qty: 1,
+    });
+  }
+  saveCart();
+  showToast(`+1 ${product.name} (${variant.name})`);
+}
+
+window.addFromCard = function (pid) {
+  const product = products.find((p) => p.id === pid);
+  const sel = document.getElementById(`sel-${pid}`);
+  if (!product || !sel || !sel.value) return;
+  addToCart(product, sel.value);
+};
+
+// ================= МОДАЛКА ТОВАРА =================
+window.openProductModal = async function (pid) {
+  const p = products.find((x) => x.id === pid);
+  if (!p) return;
+  trackProductView(pid);
+
+  const availVars = p.variants.filter((v) => v.stock > 0);
+  const isOut = availVars.length === 0;
+
+  document.getElementById("prodModalImg").src = `/images/${encodeURIComponent(p.image)}`;
+  document.getElementById("prodModalPrice").textContent = formatPrice(p.price);
+  document.getElementById("prodModalStock").textContent = isOut
+    ? "Нет в наличии"
+    : `${p.total_stock} шт. в наличии`;
+  document.getElementById("prodModalName").textContent = p.name;
+
+  const sel = document.getElementById("prodModalSelect");
+  sel.innerHTML = isOut
+    ? `<option value="">Нет в наличии</option>`
+    : availVars.map((v) => `<option value="${v.id}">${v.name} (${v.stock} шт.)</option>`).join("");
+  sel.disabled = isOut;
+
+  const addBtn = document.getElementById("prodModalAddBtn");
+  addBtn.disabled = isOut;
+  addBtn.onclick = () => {
+    addToCart(p, sel.value);
+    closeModal("productModal");
   };
 
-  document.getElementById("product-modal").classList.remove("hidden");
+  const revList = document.getElementById("prodModalReviewsList");
+  revList.innerHTML = `<p class="muted-text">Загрузка отзывов...</p>`;
+  openModal("productModal");
+
+  try {
+    const res = await fetch(`/api/reviews?product_id=${pid}`);
+    const data = await res.json();
+    if (!data.reviews.length) {
+      revList.innerHTML = `<p class="muted-text">Пока нет отзывов на этот товар.</p>`;
+    } else {
+      revList.innerHTML = data.reviews.map(renderReviewCardHtml).join("");
+    }
+  } catch (e) {
+    revList.innerHTML = `<p class="muted-text">Не удалось загрузить отзывы.</p>`;
+  }
+};
+
+// ================= ТЁМНАЯ ИНТЕРАКТИВНАЯ КАРТА =================
+function initMapIfNeeded() {
+  if (!mapInstance) {
+    mapInstance = L.map("mapContainer", {
+      center: [55.1644, 61.4025],
+      zoom: 12,
+      zoomControl: false,
+    });
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      maxZoom: 18,
+      attribution: "&copy; OSM &copy; CARTO",
+    }).addTo(mapInstance);
+    mapMarkersLayer = L.layerGroup().addTo(mapInstance);
+  }
+  setTimeout(() => {
+    mapInstance.invalidateSize();
+    renderMapPoints();
+  }, 80);
 }
 
-function toggleFav(id) {
-  if (favorites.includes(id)) {
-    favorites = favorites.filter((x) => x !== id);
+function renderMapPoints() {
+  if (!mapMarkersLayer) return;
+  mapMarkersLayer.clearLayers();
+
+  const filtered = PICKUP_POINTS.filter(
+    (pt) => activeDistrict === "all" || pt.district === activeDistrict
+  );
+
+  // Линии доставки (Братьев Кашириных и Гагарина)
+  DELIVERY_LINES.forEach((line) => {
+    const pt = PICKUP_POINTS.find((x) => x.id === line.pointId);
+    if (!pt) return;
+    if (activeDistrict !== "all" && pt.district !== activeDistrict) return;
+    const poly = L.polyline(line.coords, {
+      color: "#a855f7",
+      weight: 5,
+      opacity: 0.85,
+      dashArray: "8, 6",
+    }).addTo(mapMarkersLayer);
+    poly.on("click", () => openPointModal(pt));
+  });
+
+  const bounds = [];
+  filtered.forEach((pt) => {
+    const icon = L.divIcon({
+      className: "custom-map-pin",
+      html: `<div class="pin-wrap"><span class="pin-dot"></span><span>${pt.name}</span></div>`,
+      iconSize: [0, 0],
+    });
+    const marker = L.marker([pt.lat, pt.lon], { icon }).addTo(mapMarkersLayer);
+    marker.on("click", () => openPointModal(pt));
+    bounds.push([pt.lat, pt.lon]);
+  });
+
+  if (bounds.length > 0 && mapInstance) {
+    mapInstance.fitBounds(bounds, { padding: [36, 36], maxZoom: 14 });
+  }
+
+  // Список точек под картой
+  const listEl = document.getElementById("mapPointsList");
+  listEl.innerHTML = filtered
+    .map(
+      (pt) => `
+      <div class="point-list-card" onclick="openPointModalById('${pt.id}')">
+        <div>
+          <h4>${pt.name}</h4>
+          <p>${pt.districtName} • ${pt.landmark}</p>
+        </div>
+        <span class="point-min-tag ${pt.minOrder ? "paid" : ""}">
+          ${pt.minOrder ? `от ${pt.minOrder} ₽` : "Бесплатно"}
+        </span>
+      </div>
+    `
+    )
+    .join("");
+}
+
+window.openPointModalById = function (id) {
+  const pt = PICKUP_POINTS.find((x) => x.id === id);
+  if (pt) openPointModal(pt);
+};
+
+function openPointModal(pt) {
+  document.getElementById("pmDistrict").textContent = pt.districtName;
+  document.getElementById("pmTitle").textContent = pt.name;
+  document.getElementById("pmLandmark").textContent = pt.landmark;
+  document.getElementById("pmTransport").textContent = pt.transport;
+  document.getElementById("pmConditions").textContent = pt.conditions;
+
+  document.getElementById("pmYandexLink").href =
+    `https://yandex.ru/maps/?pt=${pt.lon},${pt.lat}&z=17&l=map`;
+  document.getElementById("pm2GisLink").href =
+    `https://2gis.ru/chelyabinsk/geo/${pt.lon},${pt.lat}`;
+  const msgText = encodeURIComponent(`Привет! Хочу забрать заказ на точке: ${pt.name} (${pt.districtName})`);
+  document.getElementById("pmManagerLink").href = `https://t.me/${managerUsername}?text=${msgText}`;
+
+  document.getElementById("pmSelectBtn").onclick = () => {
+    selectedPointId = pt.id;
+    localStorage.setItem("kosmos_point", pt.id);
+    populatePickupSelect();
+    closeModal("pointModal");
+    showToast(`Выбрана точка: ${pt.name}`);
+    if (cart.length > 0) switchView("cart");
+  };
+
+  openModal("pointModal");
+}
+
+// ================= КОРЗИНА =================
+function populatePickupSelect() {
+  const sel = document.getElementById("pickupSelect");
+  sel.innerHTML = PICKUP_POINTS.map(
+    (pt) =>
+      `<option value="${pt.id}" ${pt.id === selectedPointId ? "selected" : ""}>${pt.districtName}: ${pt.name}${pt.minOrder ? ` (от ${pt.minOrder} ₽)` : ""}</option>`
+  ).join("");
+  updatePickupNotice();
+}
+
+function updatePickupNotice() {
+  const pt = PICKUP_POINTS.find((x) => x.id === selectedPointId) || PICKUP_POINTS[0];
+  const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  const notice = document.getElementById("pickupNotice");
+  const btn = document.getElementById("submitOrderBtn");
+
+  if (pt.minOrder && total < pt.minOrder) {
+    notice.className = "pickup-notice warn";
+    notice.textContent = `⚠️ Для точки «${pt.name}» бесплатная доставка от ${pt.minOrder} ₽ (добавь ещё на ${pt.minOrder - total} ₽ или выбери другую точку).`;
+    btn.disabled = true;
   } else {
-    favorites.push(id);
+    notice.className = "pickup-notice";
+    notice.textContent = `✓ ${pt.conditions}`;
+    btn.disabled = false;
   }
-  localStorage.setItem("kosmos_favs", JSON.stringify(favorites));
-  renderProducts();
-  renderFavorites();
-}
-
-// ================= 4. КОРЗИНА С УЧЕТОМ ОСТАТКОВ ПО ВКУСАМ И ЦВЕТАМ =================
-function getMaxStockForOption(p, optionName) {
-  if (!p) return 0;
-  if (optionName && Array.isArray(p.options) && p.options.length > 0) {
-    const found = p.options.find((o) => o.name === optionName);
-    if (found) return Number(found.stock) || 0;
-  }
-  return Number(p.stock) || 0;
-}
-
-function addToCart(pid, optionName = "") {
-  const p = allProducts.find((x) => x.id === pid);
-  if (!p || p.stock <= 0) {
-    showToast("Товар закончился");
-    return;
-  }
-
-  const key = makeCartKey(pid, optionName);
-  const currentQty = cart[key] || 0;
-  const maxStock = getMaxStockForOption(p, optionName);
-
-  if (maxStock > 0 && currentQty >= maxStock) {
-    showToast(`Максимум в наличии: ${maxStock} шт.`);
-    return;
-  }
-
-  cart[key] = currentQty + 1;
-  if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
-  saveCart();
-  renderProducts();
-  renderFavorites();
-  showToast(optionName ? `Добавлено: ${optionName} 🛒` : "Добавлено в корзину 🛒");
-}
-
-function changeCartKeyQty(key, delta) {
-  if (!cart[key]) return;
-  const { id, option } = parseCartKey(key);
-  const p = allProducts.find((x) => x.id === id);
-  const maxStock = getMaxStockForOption(p, option);
-
-  const nextQty = cart[key] + delta;
-  if (delta > 0 && maxStock > 0 && nextQty > maxStock) {
-    showToast(`В наличии всего ${maxStock} шт.`);
-    return;
-  }
-
-  if (nextQty <= 0) {
-    delete cart[key];
-  } else {
-    cart[key] = nextQty;
-  }
-  saveCart();
-  renderProducts();
-  renderFavorites();
-}
-
-function saveCart() {
-  localStorage.setItem("kosmos_cart_v2", JSON.stringify(cart));
-  renderCart();
 }
 
 function renderCart() {
-  const list = document.getElementById("cart-items-list");
-  const form = document.getElementById("checkout-form");
-  const badge = document.getElementById("cart-badge");
-  const clearBtn = document.getElementById("clear-cart-btn");
+  const wrap = document.getElementById("cartItemsContainer");
+  const checkoutBox = document.getElementById("checkoutBox");
+  const clearBtn = document.getElementById("clearCartBtn");
 
-  const entries = Object.entries(cart);
-  const totalCount = entries.reduce((acc, [, q]) => acc + q, 0);
-
-  if (totalCount > 0) {
-    badge.textContent = totalCount;
-    badge.classList.remove("hidden");
-    clearBtn.classList.remove("hidden");
-  } else {
-    badge.classList.add("hidden");
+  if (!cart.length) {
+    wrap.innerHTML = `<div class="empty-state">Корзина пока пуста.<br/>Выбери товары на главной!</div>`;
+    checkoutBox.classList.add("hidden");
     clearBtn.classList.add("hidden");
-  }
-
-  if (entries.length === 0) {
-    list.innerHTML = `<p style="color:#8b909a; text-align:center; padding: 28px 0;">Ваша корзина пока пуста</p>`;
-    form.classList.add("hidden");
     return;
   }
 
-  let totalSum = 0;
-  list.innerHTML = entries
-    .map(([key, qty]) => {
-      const { id, option } = parseCartKey(key);
-      const p = allProducts.find((x) => x.id === id);
-      if (!p) return "";
-      const sum = p.sell * qty;
-      totalSum += sum;
-      const optBadge = option
-        ? `<div style="color:#c084fc; font-size:11.5px; font-weight:600; margin-top:2px;">Вариант: ${option}</div>`
-        : "";
-      const encodedKey = encodeURIComponent(key);
-      return `
-        <div class="cart-item">
-          <div>
-            <div style="font-weight:700; font-size:14px;">${p.name}</div>
-            ${optBadge}
-            <div style="color:#8b909a; font-size:12px; margin-top:2px;">${Math.round(p.sell)} ₽ × ${qty} = ${Math.round(sum)} ₽</div>
-          </div>
-          <div class="qty-controls">
-            <button class="qty-btn" data-cart-key="${encodedKey}" data-delta="-1">−</button>
-            <span>${qty}</span>
-            <button class="qty-btn" data-cart-key="${encodedKey}" data-delta="1">+</button>
-          </div>
+  clearBtn.classList.remove("hidden");
+  checkoutBox.classList.remove("hidden");
+
+  wrap.innerHTML = cart
+    .map(
+      (item, idx) => `
+      <div class="cart-item">
+        <img src="/images/${encodeURIComponent(item.image)}" alt="${item.product_name}" />
+        <div class="cart-item-info">
+          <div class="cart-item-title">${item.product_name}</div>
+          <div class="cart-item-var">${item.variant_name}</div>
+          <div class="cart-item-price">${formatPrice(item.price * item.qty)}</div>
         </div>
-      `;
-    })
+        <div class="qty-box">
+          <button class="qty-btn" onclick="changeCartQty(${idx}, -1)">−</button>
+          <span>${item.qty}</span>
+          <button class="qty-btn" onclick="changeCartQty(${idx}, 1)">+</button>
+        </div>
+      </div>
+    `
+    )
     .join("");
 
-  list.querySelectorAll("[data-cart-key]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const k = decodeURIComponent(btn.dataset.cartKey);
-      const d = Number(btn.dataset.delta);
-      changeCartKeyQty(k, d);
-    });
-  });
-
-  document.getElementById("cart-total-sum").textContent = `${Math.round(totalSum).toLocaleString("ru-RU")} ₽`;
-  form.classList.remove("hidden");
-  updateTimeSlots();
-  renderLandmarkChips();
+  const total = cart.reduce((s, i) => s + i.price * i.qty, 0);
+  document.getElementById("cartTotalPrice").textContent = formatPrice(total);
+  populatePickupSelect();
 }
 
-function renderLandmarkChips() {
-  const district = document.getElementById("district-select").value;
-  const bar = document.getElementById("landmark-chips");
-  const points = DISTRICT_LANDMARKS[district] || [];
-  bar.innerHTML = points
-    .map((pt) => `<button type="button" class="subfilter-chip" data-point="${pt}">📍 ${pt}</button>`)
-    .join("");
-
-  bar.querySelectorAll("[data-point]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.getElementById("address-input").value = btn.dataset.point;
-    });
-  });
-}
-
-function getChelyabinskMinutesNow() {
-  const now = new Date();
-  const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
-  const chelDate = new Date(utcMs + 5 * 3600000); // UTC+5
-  return chelDate.getHours() * 60 + chelDate.getMinutes();
-}
-
-function updateTimeSlots() {
-  const select = document.getElementById("time-slot-select");
-  const chelNowMins = getChelyabinskMinutesNow();
-  const slots = [];
-
-  for (let h = 12; h < 22; h++) {
-    for (let m of [0, 30]) {
-      const startMins = h * 60 + m;
-      const endMins = startMins + 30;
-      if (selectedDateMode === "Сегодня" && startMins <= chelNowMins + 15) {
-        continue;
-      }
-      const pad = (n) => String(n).padStart(2, "0");
-      const endH = Math.floor(endMins / 60);
-      const endM = endMins % 60;
-      slots.push(`${pad(h)}:${pad(m)} – ${pad(endH)}:${pad(endM)}`);
-    }
-  }
-
-  if (slots.length === 0) {
-    select.innerHTML = `<option value="По согласованию">На сегодня слоты вышли — выбери «Завтра» или по согласованию</option>`;
+window.changeCartQty = function (idx, delta) {
+  const item = cart[idx];
+  if (!item) return;
+  const next = item.qty + delta;
+  if (next <= 0) {
+    cart.splice(idx, 1);
+  } else if (next <= (item.max_stock || 99)) {
+    item.qty = next;
   } else {
-    select.innerHTML = slots.map((s) => `<option value="${s}">${s}</option>`).join("");
+    showToast(`В наличии только ${item.max_stock} шт.`);
   }
-}
+  saveCart();
+  renderCart();
+};
 
-// ================= 5. ИСТОРИЯ ЗАКАЗОВ И КНОПКА «ПОВТОРИТЬ ЗАКАЗ» =================
-async function renderOrderHistory() {
-  const container = document.getElementById("order-history-list");
-  let localHistory = [];
-  try {
-    localHistory = JSON.parse(localStorage.getItem("kosmos_order_history") || "[]");
-    if (!Array.isArray(localHistory)) localHistory = [];
-  } catch (e) {
-    localHistory = [];
-  }
-
-  const tgUser = tg?.initDataUnsafe?.user;
-  if (tgUser?.id) {
-    try {
-      const res = await fetch(`/api/orders?user_id=${tgUser.id}`);
-      const data = await res.json();
-      if (data.ok && Array.isArray(data.orders) && data.orders.length > 0) {
-        localHistory = data.orders;
-      }
-    } catch (e) {
-      // Используем локальную историю при оффлайне
-    }
-  }
-
-  if (localHistory.length === 0) {
-    container.innerHTML = `<p style="color:#8b909a; text-align:center; padding: 18px 0;">У вас пока нет оформленных заказов</p>`;
-    return;
-  }
-
-  container.innerHTML = localHistory
-    .map((ord, idx) => {
-      const items = Array.isArray(ord.items) ? ord.items : [];
-      const lines = items
-        .map((i) => `${i.name}${i.option ? " (" + i.option + ")" : ""} ×${i.qty}`)
-        .join(", ");
-      return `
-        <div class="history-card">
-          <div class="row-between">
-            <strong>Заказ №${ord.id || idx + 1}</strong>
-            <span class="muted">${ord.created_at || ord.delivery_date || ""}</span>
-          </div>
-          <div style="font-size:12.5px; color:#cbd5e1;">${lines}</div>
-          <div class="row-between" style="margin-top:4px;">
-            <strong style="color:#c084fc;">${Math.round(ord.total_price || 0)} ₽</strong>
-            <button type="button" class="repeat-order-btn" data-repeat-idx="${idx}">🔁 Повторить заказ</button>
-          </div>
-        </div>
-      `;
-    })
-    .join("");
-
-  container.querySelectorAll("[data-repeat-idx]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const ord = localHistory[Number(btn.dataset.repeatIdx)];
-      if (!ord || !Array.isArray(ord.items)) return;
-      ord.items.forEach((it) => {
-        const key = makeCartKey(Number(it.id), it.option || it.note || "");
-        cart[key] = (cart[key] || 0) + (Number(it.qty) || 1);
-      });
-      saveCart();
-      renderProducts();
-      showToast("Товары из заказа добавлены в корзину 🛒");
-      document.querySelector('[data-tab="tab-cart"]').click();
-    });
-  });
-}
-
-// ================= 6. ИНТЕРАКТИВНАЯ КАРТА ЧЕЛЯБИНСКА =================
-function buildFallbackMapDataURI() {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
-    <rect width="800" height="800" fill="#10121a"/>
-    <text x="400" y="60" fill="#d8b4fe" font-family="sans-serif" font-size="28" font-weight="bold" text-anchor="middle">ЗОНЫ ДОСТАВКИ KOSMOS SHOP (ЧЕЛЯБИНСК)</text>
-    <rect x="70" y="120" width="290" height="200" rx="22" fill="#1e1b4b" stroke="#60a5fa" stroke-width="3"/>
-    <text x="215" y="210" fill="#fff" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="middle">СЕВЕРО-ЗАПАД</text>
-    <text x="215" y="245" fill="#93c5fd" font-family="sans-serif" font-size="16" text-anchor="middle">Родник • Фокус • Космос</text>
-    <rect x="400" y="120" width="330" height="200" rx="22" fill="#2e1065" stroke="#a855f7" stroke-width="3"/>
-    <text x="565" y="210" fill="#fff" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="middle">ТЕПЛОТЕХ</text>
-    <text x="565" y="245" fill="#d8b4fe" font-family="sans-serif" font-size="16" text-anchor="middle">Кирова / пр. Победы</text>
-    <rect x="70" y="350" width="310" height="200" rx="22" fill="#3b0764" stroke="#c084fc" stroke-width="4"/>
-    <text x="225" y="440" fill="#fff" font-family="sans-serif" font-size="26" font-weight="bold" text-anchor="middle">ЦЕНТРАЛЬНЫЙ</text>
-    <text x="225" y="475" fill="#e9d5ff" font-family="sans-serif" font-size="16" text-anchor="middle">Алое Поле • Пл. Революции • Урал</text>
-    <rect x="410" y="350" width="320" height="200" rx="22" fill="#4c0519" stroke="#f472b6" stroke-width="4"/>
-    <text x="570" y="440" fill="#fff" font-family="sans-serif" font-size="26" font-weight="bold" text-anchor="middle">ЧТЗ</text>
-    <text x="570" y="475" fill="#fbcfe8" font-family="sans-serif" font-size="16" text-anchor="middle">ТРК Горки • Комсомольская пл.</text>
-    <rect x="70" y="580" width="310" height="160" rx="22" fill="#064e3b" stroke="#34d399" stroke-width="3"/>
-    <text x="225" y="655" fill="#fff" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="middle">СОВЕТСКИЙ</text>
-    <text x="225" y="690" fill="#6ee7b7" font-family="sans-serif" font-size="16" text-anchor="middle">Синегорье • Вокзал</text>
-    <rect x="410" y="580" width="320" height="160" rx="22" fill="#083344" stroke="#22d3ee" stroke-width="3"/>
-    <text x="570" y="655" fill="#fff" font-family="sans-serif" font-size="24" font-weight="bold" text-anchor="middle">ЛЕНИНСКИЙ</text>
-    <text x="570" y="690" fill="#67e8f9" font-family="sans-serif" font-size="16" text-anchor="middle">ТРК Алмаз • Аврора</text>
-  </svg>`;
-  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
-}
-
-function initInteractiveMap() {
-  const modal = document.getElementById("map-modal");
-  const img = document.getElementById("map-image");
-  const viewport = document.getElementById("map-viewport");
-
-  img.onerror = () => {
-    img.onerror = null;
-    img.src = buildFallbackMapDataURI();
-  };
-
-  let scale = 1;
-  let posX = 0;
-  let posY = 0;
-  let startX = 0;
-  let startY = 0;
-  let initialPinchDist = null;
-  let initialScale = 1;
-
-  function applyTransform() {
-    img.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
-  }
-
-  document.getElementById("open-map-btn").addEventListener("click", () => modal.classList.remove("hidden"));
-  document.getElementById("profile-map-btn").addEventListener("click", () => modal.classList.remove("hidden"));
-  document.getElementById("close-map-modal").addEventListener("click", () => modal.classList.add("hidden"));
-
-  document.getElementById("zoom-in-btn").addEventListener("click", () => {
-    scale = Math.min(4, scale + 0.5);
-    applyTransform();
-  });
-  document.getElementById("zoom-out-btn").addEventListener("click", () => {
-    scale = Math.max(1, scale - 0.5);
-    if (scale === 1) { posX = 0; posY = 0; }
-    applyTransform();
-  });
-  document.getElementById("zoom-reset-btn").addEventListener("click", () => {
-    scale = 1; posX = 0; posY = 0;
-    applyTransform();
-  });
-
-  viewport.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 2) {
-      initialPinchDist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      initialScale = scale;
-    } else if (e.touches.length === 1) {
-      startX = e.touches[0].clientX - posX;
-      startY = e.touches[0].clientY - posY;
-    }
-  });
-
-  viewport.addEventListener("touchmove", (e) => {
-    e.preventDefault();
-    if (e.touches.length === 2 && initialPinchDist) {
-      const dist = Math.hypot(
-        e.touches[0].clientX - e.touches[1].clientX,
-        e.touches[0].clientY - e.touches[1].clientY
-      );
-      scale = Math.min(4, Math.max(1, initialScale * (dist / initialPinchDist)));
-      applyTransform();
-    } else if (e.touches.length === 1 && scale > 1) {
-      posX = e.touches[0].clientX - startX;
-      posY = e.touches[0].clientY - startY;
-      applyTransform();
-    }
-  }, { passive: false });
-}
-
-// ================= 7. ОТПРАВКА ЗАКАЗА =================
 async function submitOrder() {
-  const address = document.getElementById("address-input").value.trim();
-  if (!address) {
-    alert("Пожалуйста, выберите ориентир встречи или введите адрес!");
-    return;
-  }
-
-  const deliveryDate =
-    selectedDateMode === "custom"
-      ? document.getElementById("custom-date-input").value || "По договоренности"
-      : selectedDateMode;
-
-  const tgUser = tg?.initDataUnsafe?.user || {};
-  const orderItems = Object.entries(cart).map(([key, qty]) => {
-    const { id, option } = parseCartKey(key);
-    const p = allProducts.find((x) => x.id === id);
-    return {
-      id: Number(id),
-      name: p ? p.name : `Товар #${id}`,
-      sell: p ? p.sell : 0,
-      qty: Number(qty),
-      option: option || "",
-      note: option || "",
-    };
-  });
-
-  const payload = {
-    user: {
-      id: Number(tgUser.id) || 0,
-      username: tgUser.username || "без_юзернейма",
-      full_name: [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "Клиент MiniApp",
-    },
-    delivery_date: deliveryDate,
-    time_slot: document.getElementById("time-slot-select").value,
-    district: document.getElementById("district-select").value,
-    address,
-    payment_method: selectedPayment,
-    comment: document.getElementById("comment-input").value,
-    items: orderItems,
-  };
-
-  const btn = document.getElementById("submit-order-btn");
+  if (!cart.length) return;
+  const pt = PICKUP_POINTS.find((x) => x.id === selectedPointId) || PICKUP_POINTS[0];
+  const btn = document.getElementById("submitOrderBtn");
   btn.disabled = true;
-  btn.textContent = "Отправляем заказ...";
+  btn.textContent = "Отправляем...";
 
   try {
-    const res = await fetch("/api/order", {
+    const res = await fetch("/api/orders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        user_id: tgUser.id || 0,
+        username: tgUser.username || "",
+        customer_name: tgUser.first_name || "Покупатель",
+        pickup_point: `${pt.districtName} — ${pt.name}`,
+        comment: document.getElementById("orderComment").value.trim(),
+        items: cart.map((c) => ({ variant_id: c.variant_id, qty: c.qty })),
+      }),
+    });
+    const data = await res.json();
+    if (!data.ok) {
+      showToast(data.error || "Ошибка заказа");
+      btn.disabled = false;
+      btn.textContent = "Оформить заказ";
+      return;
+    }
+
+    cart = [];
+    saveCart();
+    document.getElementById("orderComment").value = "";
+    showToast(`Заказ #${data.order_id} оформлен! 🎉`);
+    await loadProducts();
+    switchView("profile");
+  } catch (e) {
+    showToast("Ошибка соединения с сервером");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Оформить заказ";
+  }
+}
+
+// ================= ОТЗЫВЫ =================
+function renderReviewCardHtml(r) {
+  const stars = "★".repeat(r.rating) + "☆".repeat(5 - r.rating);
+  const tag = r.variant_name ? `${r.product_name} • ${r.variant_name}` : r.product_name;
+  return `
+    <div class="review-card">
+      <div class="review-top">
+        <span class="review-author">${r.author_name}</span>
+        <span class="review-stars">${stars}</span>
+      </div>
+      <div class="review-product-tag">${tag}</div>
+      <div class="review-text">${r.text}</div>
+      <div class="muted-text" style="margin-top:6px">${r.created_at}</div>
+    </div>
+  `;
+}
+
+async function loadReviews() {
+  const listEl = document.getElementById("reviewsList");
+  listEl.innerHTML = `<div class="empty-state">Загрузка отзывов...</div>`;
+  try {
+    const res = await fetch("/api/reviews");
+    const data = await res.json();
+    document.getElementById("avgRatingValue").textContent = data.total_count ? data.avg_rating : "5.0";
+    document.getElementById("totalReviewsLabel").textContent = `${data.total_count} отзывов`;
+    if (!data.reviews.length) {
+      listEl.innerHTML = `<div class="empty-state">Отзывов пока нет — стань первым после заказа!</div>`;
+    } else {
+      listEl.innerHTML = data.reviews.map(renderReviewCardHtml).join("");
+    }
+  } catch (e) {
+    listEl.innerHTML = `<div class="empty-state">Ошибка загрузки отзывов</div>`;
+  }
+}
+
+// ================= ПРОФИЛЬ И МОИ ЗАКАЗЫ =================
+async function loadProfileOrders() {
+  const name = tgUser.first_name || "Покупатель";
+  document.getElementById("profileName").textContent = name;
+  document.getElementById("profileAvatar").textContent = name.charAt(0).toUpperCase();
+  document.getElementById("profileUsername").textContent = tgUser.username
+    ? `@${tgUser.username}`
+    : `ID: ${tgUser.id || "гость"}`;
+
+  const listEl = document.getElementById("ordersList");
+  if (!tgUser.id) {
+    listEl.innerHTML = `<div class="empty-state">Открой магазин через Telegram-бота, чтобы видеть историю заказов и оставлять отзывы.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = `<div class="empty-state">Загрузка заказов...</div>`;
+  try {
+    const res = await fetch(`/api/orders?user_id=${tgUser.id}`);
+    const data = await res.json();
+    window._myOrders = data.orders || [];
+    if (!window._myOrders.length) {
+      listEl.innerHTML = `<div class="empty-state">У тебя пока нет заказов.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = window._myOrders
+      .map(
+        (ord) => `
+        <div class="order-card">
+          <div class="order-head">
+            <span>Заказ #${ord.id}</span>
+            <span>${formatPrice(ord.total_price)}</span>
+          </div>
+          <div class="muted-text" style="margin-bottom:6px">📍 ${ord.pickup_point} • ${ord.created_at}</div>
+          <div class="order-items-mini">
+            ${ord.items.map((i) => `• ${i.product_name} (${i.variant_name}) × ${i.qty}`).join("<br/>")}
+          </div>
+          <div class="order-actions">
+            <button class="order-btn review" onclick="openReviewModal(${ord.id})">⭐ Оставить отзыв</button>
+            <button class="order-btn repeat" onclick="repeatOrder(${ord.id})">🔄 Повторить заказ</button>
+          </div>
+        </div>
+      `
+      )
+      .join("");
+  } catch (e) {
+    listEl.innerHTML = `<div class="empty-state">Не удалось загрузить заказы</div>`;
+  }
+}
+
+window.repeatOrder = function (orderId) {
+  const ord = (window._myOrders || []).find((o) => o.id === orderId);
+  if (!ord) return;
+  let added = 0;
+  ord.items.forEach((it) => {
+    const prod = products.find((p) => p.id === it.product_id);
+    if (!prod) return;
+    const v = prod.variants.find((x) => x.id === it.variant_id && x.stock > 0);
+    if (v) {
+      addToCart(prod, v.id);
+      added++;
+    }
+  });
+  if (added > 0) {
+    switchView("cart");
+  } else {
+    showToast("Товары из этого заказа уже закончились");
+  }
+};
+
+window.openReviewModal = function (orderId) {
+  const ord = (window._myOrders || []).find((o) => o.id === orderId);
+  if (!ord) return;
+  activeReviewOrder = ord;
+  const sel = document.getElementById("revItemSelect");
+  sel.innerHTML = ord.items
+    .map(
+      (it, idx) =>
+        `<option value="${idx}">${it.product_name} — ${it.variant_name}</option>`
+    )
+    .join("");
+  document.getElementById("revText").value = "";
+  setStarRating(5);
+  openModal("reviewModal");
+};
+
+function setStarRating(val) {
+  reviewRating = val;
+  document.querySelectorAll("#starPicker .star-btn").forEach((btn) => {
+    btn.classList.toggle("active", Number(btn.dataset.star) <= val);
+  });
+}
+
+async function submitReview() {
+  if (!activeReviewOrder) return;
+  const idx = Number(document.getElementById("revItemSelect").value || 0);
+  const item = activeReviewOrder.items[idx];
+  const text = document.getElementById("revText").value.trim();
+  if (!text) {
+    showToast("Напиши пару слов в отзыве");
+    return;
+  }
+
+  const btn = document.getElementById("submitReviewBtn");
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/reviews", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        order_id: activeReviewOrder.id,
+        user_id: tgUser.id || 0,
+        author_name: tgUser.first_name || "Покупатель",
+        product_id: item.product_id,
+        product_name: item.product_name,
+        variant_name: item.variant_name,
+        rating: reviewRating,
+        text,
+      }),
     });
     const data = await res.json();
     if (data.ok) {
-      // Сохраняем в локальную историю для кнопки «Повторить заказ»
-      try {
-        const hist = JSON.parse(localStorage.getItem("kosmos_order_history") || "[]");
-        const total = orderItems.reduce((acc, i) => acc + i.sell * i.qty, 0);
-        hist.unshift({
-          id: data.order_id,
-          delivery_date: `${deliveryDate}, ${payload.time_slot}`,
-          total_price: total,
-          items: orderItems,
-        });
-        localStorage.setItem("kosmos_order_history", JSON.stringify(hist.slice(0, 15)));
-      } catch (e) {}
-
-      cart = {};
-      saveCart();
-      renderProducts();
-      alert(`✅ Заказ №${data.order_id} принят! Менеджер скоро свяжется с вами.`);
-      if (tg) tg.close();
-      return;
+      closeModal("reviewModal");
+      showToast("Спасибо за отзыв! ⭐");
+      await loadProducts();
+      switchView("reviews");
     } else {
-      alert("Ошибка: " + (data.error || "не удалось оформить заказ"));
+      showToast(data.error || "Ошибка отправки");
     }
   } catch (e) {
-    if (tg?.sendData) {
-      tg.sendData(JSON.stringify(payload));
-      return;
-    }
-    alert("Не удалось связаться с сервером бота. Проверьте соединение.");
+    showToast("Ошибка сети");
   } finally {
     btn.disabled = false;
-    btn.textContent = "Подтвердить заказ";
   }
 }
 
-// ================= ИНИЦИАЛИЗАЦИЯ =================
+// ================= НАВИГАЦИЯ И СОБЫТИЯ =================
+function switchView(name) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+  document.getElementById(`view-${name}`).classList.add("active");
+  document.querySelectorAll(".nav-item").forEach((b) => {
+    b.classList.toggle("active", b.dataset.view === name);
+  });
+
+  if (name === "map") initMapIfNeeded();
+  if (name === "cart") renderCart();
+  if (name === "reviews") loadReviews();
+  if (name === "profile") loadProfileOrders();
+}
+
 document.addEventListener("DOMContentLoaded", () => {
-  initAgeGate();
-  initShowcase();
-  initInteractiveMap();
-  loadCatalog();
+  updateBadges();
+  trackVisit();
+  loadProducts();
 
-  const tgUser = tg?.initDataUnsafe?.user;
-  if (tgUser) {
-    document.getElementById("profile-name").textContent =
-      [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ") || "Покупатель";
-    document.getElementById("profile-username").textContent = tgUser.username
-      ? `@${tgUser.username}`
-      : `ID: ${tgUser.id}`;
-  }
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => switchView(btn.dataset.view));
+  });
 
-  document.getElementById("search-input").addEventListener("input", renderProducts);
-
-  document.querySelectorAll(".cat-btn").forEach((btn) => {
+  document.querySelectorAll("#categoryTabs .cat-pill").forEach((btn) => {
     btn.addEventListener("click", () => {
-      const cat = btn.dataset.cat;
-      activeCategory = activeCategory === cat ? "all" : cat;
-      activeSubfilter = "all";
-
-      document.querySelectorAll(".cat-btn").forEach((b) =>
-        b.classList.toggle("active", b.dataset.cat === activeCategory)
-      );
-      document.getElementById("catalog-title").textContent = CATEGORY_NAMES[activeCategory];
-      document.getElementById("reset-filter-btn").classList.toggle("hidden", activeCategory === "all");
-
-      buildSubfilters();
+      document.querySelectorAll("#categoryTabs .cat-pill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      currentCategory = btn.dataset.cat;
       renderProducts();
     });
   });
 
-  document.getElementById("reset-filter-btn").addEventListener("click", () => {
-    activeCategory = "all";
-    activeSubfilter = "all";
-    document.querySelectorAll(".cat-btn").forEach((b) => b.classList.remove("active"));
-    document.getElementById("catalog-title").textContent = "Популярное";
-    document.getElementById("reset-filter-btn").classList.add("hidden");
-    buildSubfilters();
+  document.querySelectorAll("#districtPills .cat-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#districtPills .cat-pill").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeDistrict = btn.dataset.district;
+      renderMapPoints();
+    });
+  });
+
+  document.getElementById("searchInput").addEventListener("input", (e) => {
+    searchQuery = e.target.value;
     renderProducts();
   });
 
-  document.getElementById("clear-cart-btn").addEventListener("click", () => {
-    cart = {};
+  document.getElementById("favToggleBtn").addEventListener("click", (e) => {
+    onlyFavorites = !onlyFavorites;
+    e.currentTarget.classList.toggle("active", onlyFavorites);
+    switchView("home");
+    renderProducts();
+  });
+
+  document.getElementById("pickupSelect").addEventListener("change", (e) => {
+    selectedPointId = e.target.value;
+    localStorage.setItem("kosmos_point", selectedPointId);
+    updatePickupNotice();
+  });
+
+  document.getElementById("openMapFromCartBtn").addEventListener("click", () => switchView("map"));
+  document.getElementById("clearCartBtn").addEventListener("click", () => {
+    cart = [];
     saveCart();
-    renderProducts();
+    renderCart();
   });
+  document.getElementById("submitOrderBtn").addEventListener("click", submitOrder);
 
-  document.getElementById("district-select").addEventListener("change", renderLandmarkChips);
-
-  document.querySelectorAll("#date-pills .pill-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#date-pills .pill-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      selectedDateMode = btn.dataset.date;
-      document.getElementById("custom-date-input").classList.toggle("hidden", selectedDateMode !== "custom");
-      updateTimeSlots();
-    });
+  document.querySelectorAll("#starPicker .star-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setStarRating(Number(btn.dataset.star)));
   });
+  document.getElementById("submitReviewBtn").addEventListener("click", submitReview);
 
-  document.querySelectorAll("#payment-pills .pill-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll("#payment-pills .pill-btn").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      selectedPayment = btn.dataset.pay;
-    });
+  document.querySelectorAll("[data-close]").forEach((el) => {
+    el.addEventListener("click", () => closeModal(el.dataset.close));
   });
-
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll(".tab-content").forEach((t) => t.classList.remove("active"));
-      btn.classList.add("active");
-      document.getElementById(btn.dataset.tab).classList.add("active");
-      if (btn.dataset.tab === "tab-favorites") renderFavorites();
-      if (btn.dataset.tab === "tab-cart") renderCart();
-      if (btn.dataset.tab === "tab-profile") renderOrderHistory();
-    });
-  });
-
-  document.getElementById("close-product-modal").addEventListener("click", () => {
-    document.getElementById("product-modal").classList.add("hidden");
-  });
-
-  document.getElementById("submit-order-btn").addEventListener("click", submitOrder);
 });
