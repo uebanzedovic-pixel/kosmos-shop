@@ -535,9 +535,9 @@ function initMapIfNeeded() {
       zoom: 12,
       zoomControl: false,
     });
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 18,
-      attribution: "&copy; OSM &copy; CARTO",
+      attribution: "&copy; OpenStreetMap",
     }).addTo(mapInstance);
     mapMarkersLayer = L.layerGroup().addTo(mapInstance);
   }
