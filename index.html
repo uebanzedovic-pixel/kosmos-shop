@@ -7,7 +7,7 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="/style.css?v=5" />
+  <link rel="stylesheet" href="/style.css?v=6" />
 </head>
 <body>
   <div id="app">
@@ -18,7 +18,7 @@
           <span class="brand-dot"></span>
           <span>KOSMOS SHOP</span>
         </div>
-        <button id="favToggleBtn" class="icon-btn" title="Избранное" aria-label="Избранное">
+        <button id="favToggleBtn" class="icon-btn" type="button" title="Избранное" aria-label="Избранное">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
           </svg>
@@ -29,6 +29,10 @@
 
     <!-- ЭКРАН: ГЛАВНАЯ / КАТАЛОГ -->
     <main id="view-home" class="view active">
+      <div class="banners-scroll" id="bannersScroll"></div>
+
+      <div class="cat-cards-grid" id="catCardsGrid"></div>
+
       <div class="search-wrap">
         <svg class="search-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
           <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
@@ -36,12 +40,24 @@
         <input id="searchInput" type="text" placeholder="Искать поды, жижи, вкусы..." autocomplete="off" />
       </div>
 
+      <div class="filter-row">
+        <select class="sort-select" id="sortSelect">
+          <option value="default">По умолчанию</option>
+          <option value="price_asc">Сначала дешёвые</option>
+          <option value="price_desc">Сначала дорогие</option>
+          <option value="popular">По популярности</option>
+          <option value="new">Новинки</option>
+        </select>
+        <button class="toggle-chip" id="inStockToggle" type="button">Только в наличии</button>
+      </div>
+
       <div class="cats-scroll" id="categoryTabs">
-        <button class="cat-pill active" data-cat="all">Все</button>
-        <button class="cat-pill" data-cat="pods">Поды</button>
-        <button class="cat-pill" data-cat="liquids">Жижи</button>
-        <button class="cat-pill" data-cat="disposables">Одноразки</button>
-        <button class="cat-pill" data-cat="snus">Снюс</button>
+        <button class="cat-pill active" type="button" data-cat="all">Все</button>
+        <button class="cat-pill" type="button" data-cat="pods">Поды</button>
+        <button class="cat-pill" type="button" data-cat="liquids">Жижи</button>
+        <button class="cat-pill" type="button" data-cat="disposables">Одноразки</button>
+        <button class="cat-pill" type="button" data-cat="consumables">Расходники</button>
+        <button class="cat-pill" type="button" data-cat="snus">Снюс</button>
       </div>
 
       <div class="section-head">
@@ -60,12 +76,12 @@
       </div>
 
       <div class="district-pills" id="districtPills">
-        <button class="cat-pill active" data-district="all">Весь город</button>
-        <button class="cat-pill" data-district="chtz">ЧТЗ</button>
-        <button class="cat-pill" data-district="churilovo">Чурилово</button>
-        <button class="cat-pill" data-district="center">Центр / Теплотех</button>
-        <button class="cat-pill" data-district="sz">СЗ (от 800 ₽)</button>
-        <button class="cat-pill" data-district="leninsky">Ленинский</button>
+        <button class="cat-pill active" type="button" data-district="all">Весь город</button>
+        <button class="cat-pill" type="button" data-district="chtz">ЧТЗ</button>
+        <button class="cat-pill" type="button" data-district="churilovo">Чурилово</button>
+        <button class="cat-pill" type="button" data-district="center">Центр / Теплотех</button>
+        <button class="cat-pill" type="button" data-district="sz">СЗ (от 800 ₽)</button>
+        <button class="cat-pill" type="button" data-district="leninsky">Ленинский</button>
       </div>
 
       <div id="mapContainer" class="map-box"></div>
@@ -97,23 +113,71 @@
     <section id="view-cart" class="view">
       <div class="section-head">
         <h2>Корзина 🛒</h2>
-        <button id="clearCartBtn" class="text-btn hidden">Очистить</button>
+        <button id="clearCartBtn" class="text-btn hidden" type="button">Очистить</button>
       </div>
 
       <div id="cartItemsContainer"></div>
 
       <div id="checkoutBox" class="checkout-card hidden">
-        <label class="field-label">Точка встречи / доставка</label>
+        <label class="field-label" for="districtSelect">Район</label>
+        <select class="district-select" id="districtSelect"></select>
+
+        <label class="field-label" for="pickupSelect">Точка встречи / доставка</label>
         <div class="pickup-row">
           <select id="pickupSelect" class="dark-select"></select>
           <button id="openMapFromCartBtn" class="small-outline-btn" type="button">📍 Карта</button>
         </div>
         <div id="pickupNotice" class="pickup-notice"></div>
 
-        <label class="field-label">Комментарий (желаемое время, ориентир)</label>
+        <label class="field-label">День доставки</label>
+        <div class="pills-group" id="deliveryDatePills">
+          <button class="pill active" type="button" data-date="Сегодня">Сегодня</button>
+          <button class="pill" type="button" data-date="Завтра">Завтра</button>
+        </div>
+
+        <label class="field-label">Время встречи</label>
+        <div class="pills-group" id="timeSlotPills">
+          <button class="pill active" type="button" data-time="В ближайшее время">В ближайшее время</button>
+          <button class="pill" type="button" data-time="Утро (10:00–14:00)">Утро</button>
+          <button class="pill" type="button" data-time="День (14:00–18:00)">День</button>
+          <button class="pill" type="button" data-time="Вечер (18:00–22:00)">Вечер</button>
+        </div>
+
+        <label class="field-label">Оплата</label>
+        <div class="pills-group" id="paymentPills">
+          <button class="pill active" type="button" data-pay="Наличные">Наличные</button>
+          <button class="pill" type="button" data-pay="СБП">СБП</button>
+        </div>
+
+        <label class="field-label" for="orderComment">Комментарий (желаемое время, ориентир)</label>
         <input id="orderComment" class="dark-input" type="text" placeholder="Например: сегодня после 18:00" />
 
-        <div class="total-row">
+        <label class="field-label" for="promoInput">Промокод</label>
+        <div class="promo-row">
+          <input class="promo-input" id="promoInput" type="text" placeholder="Введите код" maxlength="20" autocomplete="off" />
+          <button class="promo-apply-btn" id="promoApplyBtn" type="button">Применить</button>
+        </div>
+        <div class="promo-msg hidden" id="promoMsg"></div>
+
+        <div class="bonus-toggle hidden" id="bonusToggle">
+          <div class="bonus-toggle-label">
+            Оплатить бонусами
+            <small id="bonusAvailText">Доступно: 0 бонусов</small>
+          </div>
+          <button class="switch" id="bonusSwitch" type="button" aria-label="Оплатить бонусами"></button>
+        </div>
+
+        <div class="discount-line hidden" id="promoDiscountLine">
+          <span>Промокод</span><span id="promoDiscountVal">-0 ₽</span>
+        </div>
+        <div class="discount-line bonus hidden" id="bonusDiscountLine">
+          <span>Бонусы</span><span id="bonusDiscountVal">-0 ₽</span>
+        </div>
+        <div class="bonus-earned-notice hidden" id="bonusEarnedNotice">
+          🎁 Начислим +<span id="bonusEarnedVal">0</span> бонусов после выдачи
+        </div>
+
+        <div class="total-row final">
           <span>Итого к оплате:</span>
           <strong id="cartTotalPrice">0 ₽</strong>
         </div>
@@ -125,11 +189,31 @@
     <!-- ЭКРАН: ПРОФИЛЬ И МОИ ЗАКАЗЫ -->
     <section id="view-profile" class="view">
       <div class="profile-card">
-        <div class="profile-avatar" id="profileAvatar">K</div>
-        <div>
-          <h3 id="profileName">Покупатель</h3>
-          <p class="muted-text" id="profileUsername">@kosmos_client</p>
+        <div class="profile-avatar" id="profileAvatar">К</div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-weight:800;font-size:15px;" id="profileName">Покупатель</div>
+          <div class="muted-text" id="profileUsername">@user</div>
+          <span class="rank-badge rank-guest" id="rankBadge">Гость</span>
         </div>
+      </div>
+
+      <div class="bonus-card" id="bonusCard">
+        <div>
+          <div class="bonus-label">Ваши бонусы</div>
+          <div class="bonus-value"><span id="bonusBalance">0</span> <span>бонусов</span></div>
+        </div>
+        <div style="text-align:right;">
+          <div class="muted-text" style="font-size:11px;">1 бонус = 1 ₽</div>
+          <div class="muted-text" style="font-size:11px;">Кэшбэк 5% с заказа</div>
+        </div>
+      </div>
+
+      <div class="pm-block">
+        <div class="pm-label">Прогресс до следующего ранга</div>
+        <div class="rank-progress">
+          <div class="rank-progress-bar" id="rankProgressBar" style="width:0%"></div>
+        </div>
+        <div class="rank-progress-text" id="rankProgressText">До ранга «Свой» осталось 3000 ₽</div>
       </div>
 
       <div class="section-head">
@@ -140,25 +224,25 @@
 
     <!-- НИЖНЯЯ НАВИГАЦИЯ -->
     <nav class="bottom-nav">
-      <button class="nav-item active" data-view="home">
+      <button class="nav-item active" type="button" data-view="home">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
         </svg>
         <span>Главная</span>
       </button>
-      <button class="nav-item" data-view="map">
+      <button class="nav-item" type="button" data-view="map">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
         </svg>
         <span>Карта</span>
       </button>
-      <button class="nav-item" data-view="reviews">
+      <button class="nav-item" type="button" data-view="reviews">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
           <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
         </svg>
         <span>Отзывы</span>
       </button>
-      <button class="nav-item" data-view="cart">
+      <button class="nav-item" type="button" data-view="cart">
         <div class="nav-ico-wrap">
           <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/>
@@ -168,13 +252,25 @@
         </div>
         <span>Корзина</span>
       </button>
-      <button class="nav-item" data-view="profile">
+      <button class="nav-item" type="button" data-view="profile">
         <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
         </svg>
         <span>Профиль</span>
       </button>
     </nav>
+
+    <!-- МОДАЛКА: ПРОВЕРКА ВОЗРАСТА 18+ -->
+    <div class="age-modal hidden" id="ageModal">
+      <div class="age-sheet">
+        <h2>Вам есть 18 лет?</h2>
+        <p>Сайт содержит информацию, не рекомендованную для лиц младше 18 лет. Подтвердите ваш возраст для продолжения.</p>
+        <div class="age-buttons">
+          <button class="age-yes" id="ageYesBtn" type="button">Да, мне есть 18</button>
+          <button class="age-no" id="ageNoBtn" type="button">Нет</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- МОДАЛКА: ТОЧКА НА КАРТЕ -->
@@ -187,7 +283,7 @@
           <span id="pmDistrict" class="point-district-badge">ЧТЗ</span>
           <h3 id="pmTitle">Театр ЧТЗ</h3>
         </div>
-        <button class="close-btn" data-close="pointModal">✕</button>
+        <button class="close-btn" type="button" data-close="pointModal">✕</button>
       </div>
       <div class="pm-block">
         <div class="pm-label">Как добраться / ориентир</div>
@@ -199,7 +295,7 @@
       </div>
       <div id="pmConditions" class="pm-cond-pill"></div>
 
-      <button id="pmSelectBtn" class="primary-btn">Выбрать эту точку для заказа</button>
+      <button id="pmSelectBtn" class="primary-btn" type="button">Выбрать эту точку для заказа</button>
       <div class="pm-links-row">
         <a id="pmYandexLink" class="map-ext-btn yandex" target="_blank" rel="noopener">Яндекс Карты</a>
         <a id="pm2GisLink" class="map-ext-btn twogis" target="_blank" rel="noopener">2ГИС</a>
@@ -208,24 +304,44 @@
     </div>
   </div>
 
-  <!-- МОДАЛКА: ДЕТАЛИ ТОВАРА И ОТЗЫВЫ ПО НЕМУ -->
+  <!-- МОДАЛКА: ДЕТАЛИ ТОВАРА, ГАЛЕРЕЯ, ХАРАКТЕРИСТИКИ И ПОХОЖИЕ -->
   <div id="productModal" class="modal hidden">
     <div class="modal-backdrop" data-close="productModal"></div>
     <div class="modal-sheet">
       <div class="sheet-handle"></div>
-      <button class="close-btn modal-abs-close" data-close="productModal">✕</button>
-      <div class="prod-modal-img-wrap">
-        <img id="prodModalImg" src="" alt="" />
+      <button class="close-btn modal-abs-close" type="button" data-close="productModal">✕</button>
+
+      <div class="gallery-wrap">
+        <div class="gallery-track" id="galleryTrack"></div>
+        <div class="gallery-dots" id="galleryDots"></div>
+        <div class="gallery-counter" id="galleryCounter">1/1</div>
       </div>
+      <img id="prodModalImg" class="hidden" src="" alt="" />
+
+      <a class="video-btn hidden" id="videoBtn" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        Смотреть видео
+      </a>
+
+      <div class="product-brand" id="prodModalBrand"></div>
       <div class="prod-modal-price-row">
         <strong id="prodModalPrice" class="card-price"></strong>
         <span id="prodModalStock" class="card-stock"></span>
       </div>
       <h3 id="prodModalName" class="prod-modal-title"></h3>
+      <div class="product-strength" id="prodModalStrength"></div>
+      <div class="specs-block" id="prodModalSpecs"></div>
+
       <div class="prod-modal-controls">
         <select id="prodModalSelect" class="dark-select"></select>
         <button id="prodModalAddBtn" class="primary-btn" type="button">+ В корзину</button>
       </div>
+
+      <div class="similar-section">
+        <h4>Похожие товары</h4>
+        <div class="similar-scroll" id="similarScroll"></div>
+      </div>
+
       <div class="prod-modal-reviews">
         <h4>Отзывы о товаре</h4>
         <div id="prodModalReviewsList"></div>
@@ -240,9 +356,9 @@
       <div class="sheet-handle"></div>
       <div class="sheet-top">
         <h3>Оставить отзыв ⭐</h3>
-        <button class="close-btn" data-close="reviewModal">✕</button>
+        <button class="close-btn" type="button" data-close="reviewModal">✕</button>
       </div>
-      <label class="field-label">Выбери товар из заказа</label>
+      <label class="field-label" for="revItemSelect">Выбери товар из заказа</label>
       <select id="revItemSelect" class="dark-select"></select>
 
       <label class="field-label">Оценка</label>
@@ -254,7 +370,7 @@
         <button type="button" data-star="5" class="star-btn active">★</button>
       </div>
 
-      <label class="field-label">Твой отзыв</label>
+      <label class="field-label" for="revText">Твой отзыв</label>
       <textarea id="revText" class="dark-textarea" rows="3" placeholder="Как вкус, тяга, всё ли понравилось?"></textarea>
       <button id="submitReviewBtn" class="primary-btn" type="button">Опубликовать отзыв</button>
     </div>
@@ -262,6 +378,6 @@
 
   <div id="toast" class="toast hidden"></div>
 
-  <script src="/app.js?v=5"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>
